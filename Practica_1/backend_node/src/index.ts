@@ -20,9 +20,9 @@ app.use('/', router);
 // Global Error Handler
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error('Unhandled error:', err);
-  res.status(500).json({ 
-    error: 'Error no manejado en el servidor', 
-    details: err.message 
+  res.status(500).json({
+    error: 'Error no manejado en el servidor',
+    details: err.message
   });
 });
 
