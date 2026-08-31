@@ -15,12 +15,8 @@ CREATE TABLE movies (
     release_year INT NOT NULL,
     poster_url TEXT NOT NULL,
     content_url TEXT NOT NULL,
-    status VARCHAR(20) NOT NULL CHECK (
-        status IN (
-            'DISPONIBLE',
-            'PROXIMO_ESTRENO'
-        )
-    ),
+    status VARCHAR(20) NOT NULL
+        CHECK (status IN ('DISPONIBLE', 'PROXIMO_ESTRENO')),
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -28,7 +24,16 @@ CREATE TABLE playlist (
     user_id BIGINT NOT NULL,
     movie_id BIGINT NOT NULL,
     added_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+
     PRIMARY KEY (user_id, movie_id),
-    CONSTRAINT fk_playlist_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-    CONSTRAINT fk_playlist_movie FOREIGN KEY (movie_id) REFERENCES movies (id) ON DELETE CASCADE
+
+    CONSTRAINT fk_playlist_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_playlist_movie
+        FOREIGN KEY (movie_id)
+        REFERENCES movies(id)
+        ON DELETE CASCADE
 );
