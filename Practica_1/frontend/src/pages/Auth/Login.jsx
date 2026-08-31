@@ -39,8 +39,8 @@ export default function Login() {
 
     setSubmitting(true);
     try {
-      // El backend no genera token: solo valida credenciales y devuelve
-      // el objeto `user`. Guardamos ese user como la "sesión" del usuario.
+      //! El backend no genera token: solo valida credenciales y devuelve
+      //! el objeto `user`. Guardamos ese user como la "sesión" del usuario.
       const { user } = await loginUser({
         email: form.email,
         password: form.password,
