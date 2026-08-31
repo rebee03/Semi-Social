@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import AuthLayout from "./AuthLayout";
-import { loginUser } from "../../services/authService";
+import { loginUser, saveSession } from "../../services/authService";
 import "./Auth.css";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -39,13 +39,13 @@ export default function Login() {
 
     setSubmitting(true);
     try {
-      const { token, user } = await loginUser({
+      // El backend no genera token: solo valida credenciales y devuelve
+      // el objeto `user`. Guardamos ese user como la "sesión" del usuario.
+      const { user } = await loginUser({
         email: form.email,
         password: form.password,
       });
-      // Ajusta esto a como el equipo maneje la sesión (context, redux, etc.)
-      localStorage.setItem("cc_token", token);
-      localStorage.setItem("cc_user", JSON.stringify(user));
+      saveSession(user);
       navigate("/cartelera");
     } catch (err) {
       setServerError(err.message);
