@@ -51,6 +51,10 @@ export default function Register() {
       next.confirmPassword = "Las contraseñas no coinciden.";
     if (!form.acceptTerms)
       next.acceptTerms = "Debes aceptar los términos para continuar.";
+    // El backend exige la foto de perfil (archivo o Base64). La validamos
+    // aquí también para no gastar una petición si falta.
+    if (!profilePhoto)
+      next.profilePhoto = "La foto de perfil es obligatoria.";
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -66,6 +70,7 @@ export default function Register() {
         fullName: form.fullName,
         email: form.email,
         password: form.password,
+        confirmPassword: form.confirmPassword,
         profilePhoto,
       });
       navigate("/login", { state: { justRegistered: true } });
@@ -200,6 +205,7 @@ export default function Register() {
             />
           </div>
         </div>
+        {errors.profilePhoto && <p className="auth-error">{errors.profilePhoto}</p>}
 
         <div className="auth-checkline">
           <label className="auth-checkbox">
