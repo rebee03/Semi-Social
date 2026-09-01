@@ -1,0 +1,190 @@
+/* src/pages/Cartelera/Cartelera.css */
+
+.cartelera-page {
+  min-height: 100vh;
+  background-color: #0a0907; /* Fondo oscuro que hace juego con tu Auth */
+  color: #f6f1e6;
+  font-family: "Sora", sans-serif;
+}
+
+/*
+.cartelera-page {
+  min-height: 100vh;
+  background-color: #141414; 
+  color: #ffffff;
+}*/
+
+.cartelera-loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  font-size: 1.2rem;
+  color: #c9a24b;
+}
+
+
+.cartelera-hero {
+  height: 65vh;
+  /* Degradado oscuro a la izquierda que se desvanece a la derecha */
+  background: linear-gradient(to right, rgba(20, 20, 20, 0.95) 0%, rgba(20, 20, 20, 0.4) 60%, transparent 100%), 
+              url('https://images.unsplash.com/photo-1536440136628-849c177e76a1?q=80&w=2000') center/cover;
+  display: flex;
+  align-items: center; /* Centra el texto verticalmente */
+  padding: 0 5vw;
+  border-bottom: 1px solid #333;
+}
+
+.cartelera-hero__content {
+  max-width: 600px;
+  animation: fadeIn 1s ease-out;
+}
+
+.cartelera-hero__content h1 {
+  font-family: "Fraunces", serif;
+  font-size: 4rem;
+  margin: 0 0 15px 0;
+  text-shadow: 2px 2px 8px rgba(0,0,0,0.8);
+  letter-spacing: -1px;
+}
+
+.cartelera-hero__content p {
+  font-size: 1.25rem;
+  line-height: 1.5;
+  text-shadow: 1px 1px 4px rgba(0,0,0,0.8);
+  color: #e5e5e5;
+}
+
+/* Animación de entrada suave */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+
+
+.hero-title {
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 3.5rem;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.7);
+  letter-spacing: -1px;
+  margin-bottom: 0.5rem;
+}
+
+.hero-subtitle {
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 1.25rem;
+  font-weight: 400;
+  color: #e5e5e5;
+  text-shadow: 1px 1px 5px rgba(0, 0, 0, 0.8);
+}
+
+
+
+
+.cartelera-container {
+  padding: 20px 5vw 60px;
+}
+
+.cartelera-section-title {
+  font-size: 1.3rem;
+  margin-bottom: 20px;
+}
+
+.cartelera-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 24px;
+}
+
+.movie-card {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  aspect-ratio: 2/3;
+}
+
+.movie-card:hover {
+  transform: scale(1.05) translateY(-5px);
+  box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+  z-index: 2;
+}
+
+.movie-poster {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.movie-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 60%);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 20px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.movie-card:hover .movie-overlay {
+  opacity: 1;
+}
+
+.movie-overlay h3 {
+  margin: 0 0 5px;
+  font-size: 1.1rem;
+}
+
+.movie-overlay p {
+  margin: 0 0 15px;
+  font-size: 0.8rem;
+  color: #ccc;
+}
+
+.movie-play-btn {
+  background: white;
+  color: black;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+
+.movie-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.movie-add-btn {
+  background: transparent;
+  color: white;
+  border: 1px solid white;
+  padding: 8px 12px;
+  border-radius: 20px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.movie-add-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.movie-coming-soon {
+  margin-top: 10px;
+  padding: 8px;
+  background: rgba(255, 0, 0, 0.6);
+  color: white;
+  text-align: center;
+  border-radius: 8px;
+  font-weight: 600;
+}
