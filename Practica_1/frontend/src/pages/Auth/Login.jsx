@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import AuthLayout from "./AuthLayout";
 import { loginUser, saveSession } from "../../services/authService";
+import { isAdmin } from "../../constants/admin";
 import "./Auth.css";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -39,14 +40,17 @@ export default function Login() {
 
     setSubmitting(true);
     try {
-      //! El backend no genera token: solo valida credenciales y devuelve
-      //! el objeto `user`. Guardamos ese user como la "sesión" del usuario.
+      // El backend no genera token: solo valida credenciales y devuelve
+      // el objeto `user`. Guardamos ese user como la "sesión" del usuario.
       const { user } = await loginUser({
         email: form.email,
         password: form.password,
       });
       saveSession(user);
-      navigate("/cartelera");
+
+      // El usuario admin quemado (ver src/constants/admin.js) va directo
+      // a su panel de subir películas, sin pasar por el navbar normal.
+      navigate(isAdmin(user) ? "/admin" : "/cartelera");
     } catch (err) {
       setServerError(err.message);
     } finally {

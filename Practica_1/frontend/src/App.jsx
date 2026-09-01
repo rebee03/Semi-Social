@@ -3,6 +3,7 @@ import Register from "./pages/Auth/Register";
 import Login from "./pages/Auth/Login";
 import ProfileLayout from "./layouts/ProfileLayout";
 import EditProfile from "./pages/Profile/EditProfile";
+import AdminUpload from "./pages/Profile/AdminUpload";
 
 export default function App() {
   return (
@@ -11,6 +12,13 @@ export default function App() {
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
+
+        {/*
+          /admin va SIN navbar/layout: es una pantalla aparte solo para
+          el usuario admin quemado (ver src/constants/admin.js). La
+          protección real de acceso vive dentro de AdminUpload.jsx.
+        */}
+        <Route path="/admin" element={<AdminUpload />} />
 
         {/* Rutas que comparten el navbar (layout) */}
         <Route element={<ProfileLayout />}>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { Search, LogOut, Film, ListVideo, UserCircle, User } from "lucide-react";
+import { Search, LogOut, ListVideo, UserCircle, User } from "lucide-react";
 import { logout, getCurrentUser } from "../services/authService";
 import "./ProfileLayout.css";
 
