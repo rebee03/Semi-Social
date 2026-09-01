@@ -143,14 +143,20 @@
 }
 
 .movie-overlay h3 {
-  margin: 0 0 5px;
-  font-size: 1.1rem;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0 0 4px;
+  text-align: center;
+  letter-spacing: 0.3px;
 }
 
 .movie-overlay p {
-  margin: 0 0 15px;
-  font-size: 0.8rem;
-  color: #ccc;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 0.85rem;
+  color: #d1d1d1;
+  margin: 0 0 16px;
+  text-align: center;
 }
 
 .movie-play-btn {
@@ -186,6 +192,7 @@
 }
 
 .movie-coming-soon {
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
   margin-top: 10px;
   padding: 8px;
   background: rgba(255, 0, 0, 0.6);
