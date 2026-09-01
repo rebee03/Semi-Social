@@ -1,14 +1,3 @@
-// src/services/authService.js
-//
-// Servicio de autenticación. Habla con el backend (Node o Python, según
-// VITE_API_URL) usando FormData para poder mandar la foto de perfil como
-// archivo real, sin convertir a Base64.
-//
-// IMPORTANTE: el backend NO devuelve token. Solo confirma credenciales y
-// responde el objeto `user`. La "sesión" en este proyecto es simplemente
-// guardar ese `user` en localStorage y mandar su `id` como header
-// `x-user-id` en cada petición que lo requiera (perfil, playlist).
-
 const API_URL = import.meta.env.VITE_API_URL;
 
 /**
@@ -63,15 +52,48 @@ export async function registerUser({ fullName, email, password, confirmPassword,
   formData.append("confirmPassword", confirmPassword);
 
   if (profilePhoto) {
-    // El campo debe llamarse "foto_perfil" (así lo espera multer en Node
-    // y request.files en Flask)
     formData.append("foto_perfil", profilePhoto);
   }
 
   const response = await fetch(`${API_URL}/register`, {
     method: "POST",
-    // NO pongas Content-Type manualmente: el navegador arma el boundary
-    // correcto de multipart/form-data automáticamente.
+    body: formData,
+  });
+
+  const data = await handleResponse(response);
+  // data = { message, user }
+  return { user: data.user };
+}
+
+/**
+ * Actualiza el perfil del usuario logueado (nombre y/o foto).
+ * El backend EXIGE la contraseña actual para autorizar el cambio, y
+ * necesita saber quién es el usuario vía el header `x-user-id`.
+ *
+ * @param {{ fullName: string, profilePhoto?: File, currentPassword: string }} params
+ * @returns {Promise<{ user: object }>}
+ */
+export async function updateProfile({ fullName, profilePhoto, currentPassword }) {
+  const currentUser = getCurrentUser();
+  if (!currentUser?.id) {
+    throw new Error("No hay una sesión activa. Vuelve a iniciar sesión.");
+  }
+
+  const formData = new FormData();
+  // El backend acepta "nombre" o "name"; usamos "nombre" para ser consistentes
+  // con lo que ya mandamos en el registro.
+  formData.append("nombre", fullName);
+  formData.append("password", currentPassword);
+
+  if (profilePhoto) {
+    formData.append("foto_perfil", profilePhoto);
+  }
+
+  const response = await fetch(`${API_URL}/profile`, {
+    method: "PUT",
+    headers: {
+      "x-user-id": currentUser.id,
+    },
     body: formData,
   });
 

@@ -1,82 +1,120 @@
-@import "../../styles/theme.css";
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Sora:wght@400;500;600;700&display=swap");
 
-.profile-page {
-  min-height: 100vh;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6vh 5vw;
-  box-sizing: border-box;
-  font-family: var(--cc-font-body);
-  background: var(--cc-page-bg);
+/* ---------- Tokens ---------- */
+:root {
+  --cc-gold: #D44219;
+  --cc-gold-soft: #f39278;
+  --cc-crimson: #b6544a;
+  --cc-text-dark: #201d18;
+  --cc-text-muted: #6b6357;
+  --cc-text-light: #f6f1e6;
+  --cc-danger: #d9564a;
+  --cc-radius-lg: 26px;
+  --cc-font-display: "Fraunces", serif;
+  --cc-font-body: "Sora", sans-serif;
+  /* Glassmorfismo */
+  --cc-glass-bg: rgba(24, 22, 18, 0.42);
+  --cc-glass-bg-strong: rgba(30, 27, 22, 0.55);
+  --cc-glass-border: rgba(255, 255, 255, 0.18);
+  --cc-glass-blur: 20px;
 }
 
-.profile-card {
-  width: min(420px, 100%);
-  padding: 34px 32px;
-  border-radius: var(--cc-radius-lg);
-  background: var(--cc-glass-bg);
-  border: 1px solid var(--cc-glass-border);
-  backdrop-filter: blur(var(--cc-glass-blur)) saturate(160%);
-  -webkit-backdrop-filter: blur(var(--cc-glass-blur)) saturate(160%);
-  box-shadow:
-    0 25px 60px -20px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+.profile-page {
+  height: 100%;
+  width: 100%;
   display: flex;
-  flex-direction: column;
-  gap: 18px;
-  color: var(--cc-text-light);
-  position: relative;
+  justify-content: center;
+  align-items: center;
+  padding: 18px 24px;
+  box-sizing: border-box;
   overflow: hidden;
 }
 
-.profile-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+.profile-page__bg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.profile-grid {
+  width: 100%;
+  height: 100%;
+  max-width: 980px;
+  display: grid;
+  grid-template-columns: 1.3fr 0.9fr;
+  gap: 18px;
+  align-items: stretch;
+}
+
+@media (max-width: 820px) {
+  .profile-page {
+    overflow-y: auto;
+    align-items: flex-start;
+  }
+  .profile-grid {
+    height: auto;
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Tarjeta principal (izquierda) ---------- */
+.profile-card {
+  width: 100%;
+  height: 100%;
+  padding: 20px 26px;
+  border-radius: var(--cc-radius-lg);
+  background: var(--cc-glass-bg-strong);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(var(--cc-glass-blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--cc-glass-blur)) saturate(150%);
+  box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.6);
+  color: var(--cc-text-light);
+  box-sizing: border-box;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .profile-card__title {
-  margin: 0;
+  margin: 0 0 2px;
   font-family: var(--cc-font-display);
   font-weight: 600;
-  font-size: 1.5rem;
-  text-align: center;
+  font-size: 1.3rem;
 }
 
 .profile-card__subtitle {
-  margin: -10px 0 0;
-  font-size: 0.85rem;
-  color: rgba(246, 241, 230, 0.7);
-  text-align: center;
+  margin: 0 0 14px;
+  font-size: 0.8rem;
+  color: rgba(246, 241, 230, 0.65);
+  font-family: var(--cc-font-body);
 }
 
-/* Bloque de foto grande arriba del formulario */
+.profile-card .auth-form {
+  gap: 10px;
+}
+
 .profile-avatar-block {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
+  margin-bottom: 2px;
 }
 
 .profile-avatar-block__preview {
-  width: 92px;
-  height: 92px;
+  width: 68px;
+  height: 68px;
   border-radius: 50%;
-  object-fit: cover;
-  background: rgba(255, 255, 255, 0.1);
-  border: 2px solid var(--cc-gold-soft);
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(212, 66, 25, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(246, 241, 230, 0.6);
-  overflow: hidden;
+  color: rgba(246, 241, 230, 0.55);
 }
 
 .profile-avatar-block__preview img {
@@ -86,32 +124,188 @@
 }
 
 .profile-avatar-block__label {
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--cc-gold-soft);
   cursor: pointer;
+  text-decoration: none;
+  font-family: var(--cc-font-body);
+}
+
+.profile-avatar-block__label:hover {
   text-decoration: underline;
 }
 
 .profile-divider {
   border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  margin: 4px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  margin: 12px 0 10px;
 }
 
 .profile-field-label {
   display: block;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: rgba(246, 241, 230, 0.6);
-  text-transform: uppercase;
+  font-size: 0.68rem;
+  font-weight: 700;
   letter-spacing: 0.04em;
-  margin: 0 0 6px;
+  text-transform: uppercase;
+  color: rgba(246, 241, 230, 0.55);
+  margin-bottom: 4px;
+  font-family: var(--cc-font-body);
+}
+
+.profile-card .auth-input {
+  padding: 10px 14px 10px 40px;
+}
+
+.auth-input--readonly {
+  cursor: not-allowed;
+  opacity: 0.65;
 }
 
 .profile-success {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--cc-success);
-  text-align: center;
+  margin: 2.5px 0 0;
+  font-size: 0.78rem;
+  color: #8fd9a8;
+  font-family: var(--cc-font-body);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.auth-error {
+  margin: 2.5px 0 0;
+  font-size: 0.78rem;
+  color: var(--cc-danger);
+  font-family: var(--cc-font-body);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pass-error {
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: var(--cc-danger);
+  font-family: var(--cc-font-body);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.profile-card .auth-submit {
+  margin-top: 10px;
+  padding: 11px;
+}
+
+/* ---------- Columna derecha ---------- */
+.profile-side {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.profile-panel {
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--cc-glass-bg);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(var(--cc-glass-blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--cc-glass-blur)) saturate(150%);
+  color: var(--cc-text-light);
+  flex-shrink: 0;
+}
+
+.profile-panel__title {
+  margin: 0 0 8px;
+  font-family: var(--cc-font-display);
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+
+.profile-panel__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.82rem;
+  font-family: var(--cc-font-body);
+}
+
+.profile-panel__row:first-of-type {
+  border-top: none;
+}
+
+.profile-panel__row-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(246, 241, 230, 0.7);
+}
+
+.profile-panel__row-value {
+  font-weight: 700;
+  color: var(--cc-gold-soft);
+  font-family: var(--cc-font-body);
+}
+
+/* Accesos rápidos */
+.profile-quicklink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  text-decoration: none;
+  color: var(--cc-text-light);
+  margin-bottom: 8px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.profile-quicklink:last-child {
+  margin-bottom: 0;
+}
+
+.profile-quicklink:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(212, 66, 25, 0.4);
+}
+
+.profile-quicklink__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--cc-gold-soft), var(--cc-gold));
+  color: var(--cc-text-light);
+  flex-shrink: 0;
+}
+
+.profile-quicklink__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-quicklink__text strong {
+  font-size: 0.90rem;
+  font-family: var(--cc-font-display);
+}
+
+.profile-quicklink__text small {
+  font-size: 0.72rem;
+  font-family: var(--cc-font-body);
+  color: rgba(246, 241, 230, 0.55);
+}
+
+.profile-quicklink__arrow {
+  color: rgba(246, 241, 230, 0.45);
+  flex-shrink: 0;
 }

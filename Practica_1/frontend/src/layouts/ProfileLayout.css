@@ -1,0 +1,206 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Sora:wght@400;500;600;700&display=swap");
+
+/* ---------- Tokens ---------- */
+:root {
+  --cc-gold: #D44219;
+  --cc-gold-soft: #f39278;
+  --cc-crimson: #b6544a;
+  --cc-text-dark: #201d18;
+  --cc-text-muted: #6b6357;
+  --cc-text-light: #f6f1e6;
+  --cc-danger: #d9564a;
+  --cc-radius-lg: 26px;
+  --cc-font-display: "Fraunces", serif;
+  --cc-font-body: "Sora", sans-serif;
+  /* Glassmorfismo */
+  --cc-glass-bg: rgba(24, 22, 18, 0.42);
+  --cc-glass-bg-strong: rgba(30, 27, 22, 0.55);
+  --cc-glass-border: rgba(255, 255, 255, 0.18);
+  --cc-glass-blur: 20px;
+}
+
+.profile-layout {
+  min-height: 100dvh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #0f0d14;
+  color: #f6f1e6;
+  width: 100%;
+  overflow: hidden;
+}
+
+.profile-navbar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 28px;
+  background: rgba(24, 22, 18, 0.85);
+  backdrop-filter: blur(14px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  flex-shrink: 0;
+}
+
+.auth-brandmark__icon {
+  width: 35px;
+  height: 35px;
+  object-fit: cover;
+  margin-right: -10px;
+}
+
+.profile-navbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 1.5rem;
+  color: #f6f1e6;
+  white-space: nowrap;
+  font-family: var(--cc-font-display);
+}
+
+.profile-navbar__links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 4px;
+}
+
+.profile-navbar__link {
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: rgba(246, 241, 230, 0.7);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+  font-family: var(--cc-font-body);
+}
+
+.profile-navbar__link:hover {
+  color: var(--cc-gold-soft);
+}
+
+.profile-navbar__link--active {
+  background: #f6f1e6;
+  color: #201d18;
+}
+
+.profile-navbar__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.profile-navbar__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 7px 14px;
+}
+
+.profile-navbar__search-icon {
+  color: rgba(246, 241, 230, 0.55);
+  flex-shrink: 0;
+}
+
+.profile-navbar__search input {
+  background: none;
+  border: none;
+  outline: none;
+  color: #f6f1e6;
+  font-size: 0.85rem;
+  width: 160px;
+  font-family: var(--cc-font-body);
+}
+
+.profile-navbar__search input::placeholder {
+  color: rgba(246, 241, 230, 0.45);
+}
+
+/* Avatar circular junto al botón de logout */
+.profile-navbar__avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: rgba(246, 241, 230, 0.7);
+  flex-shrink: 0;
+  transition: border-color 0.15s ease;
+}
+
+.profile-navbar__avatar:hover {
+  border-color: var(--cc-gold, #e1d6d2);
+}
+
+.profile-navbar__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-navbar__logout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f6f1e6;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.profile-navbar__logout:hover {
+  background: rgba(217, 86, 74, 0.25);
+  border-color: rgba(217, 86, 74, 0.4);
+}
+
+.profile-layout__content {
+  flex: 1;
+  min-height: 0; /* permite que los hijos con overflow funcionen dentro del flex */
+  overflow: hidden;
+}
+
+@media (max-width: 860px) {
+  .profile-layout {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .profile-layout__content {
+    overflow: visible;
+  }
+  .profile-navbar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .profile-navbar__links {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+  .profile-navbar__search input {
+    width: 110px;
+  }
+}
