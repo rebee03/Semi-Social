@@ -2,11 +2,13 @@
 
 .cartelera-page {
   min-height: 100vh;
-  background-color: #0a0907; /* Fondo oscuro que hace juego con tu Auth */
-  color: #f6f1e6;
-  font-family: "Sora", sans-serif;
+  background-color: #141414;
+  color: #ffffff;
+  flex-grow: 1;
+  overflow-y: auto; /* Habilita el scroll vertical internamente */
+  max-height: 100vh; /* Evita que el contenedor sobrepase el layout */
+  padding-bottom: 60px;
 }
-
 /*
 .cartelera-page {
   min-height: 100vh;
@@ -89,8 +91,12 @@
 }
 
 .cartelera-section-title {
-  font-size: 1.3rem;
-  margin-bottom: 20px;
+  text-align: center;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 2.2rem;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  margin-bottom: 40px;
 }
 
 .cartelera-grid {

@@ -48,6 +48,7 @@ body {
   flex-direction: column;
 }*/
 
+
 h1,
 h2 {
   font-family: var(--heading);
@@ -91,5 +92,3 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
-
-

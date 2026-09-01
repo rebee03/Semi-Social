@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { getUserPlaylist, removeFromPlaylist } from "../../services/movieService";
 import "../Cartelera/Cartelera.css";
+import "./Playlist.css";
 
 export default function Playlist() {
   const [movies, setMovies] = useState([]);
@@ -41,10 +42,10 @@ export default function Playlist() {
   return (
     <div className="cartelera-page">
       <section className="cartelera-container" style={{ paddingTop: '100px' }}>
-        <h2 className="cartelera-section-title">Mi Lista de Reproducción</h2>
+        <h2 className="playlist-title">Mi Lista de Reproducción</h2>
         
         {movies.length === 0 ? (
-          <p style={{ color: '#ccc', fontSize: '1.1rem' }}>
+          <p className="empty-list-message">
             Aún no has agregado películas a tu lista.
           </p>
         ) : (
