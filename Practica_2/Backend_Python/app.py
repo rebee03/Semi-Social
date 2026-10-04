@@ -18,7 +18,7 @@ CORS(app)
 # Register Blueprints
 # Auth routes are accessible directly at / and at /auth
 app.register_blueprint(auth_bp)
-app.register_blueprint(auth_bp, url_prefix='/auth')
+app.register_blueprint(auth_bp, url_prefix='/auth', name='auth_prefixed')
 
 # Tasks and Files Blueprints
 app.register_blueprint(tasks_bp)

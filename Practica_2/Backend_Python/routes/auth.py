@@ -1,11 +1,7 @@
 import re
 import hashlib
-import base64
-import io
 from flask import Blueprint, request, jsonify
-from werkzeug.datastructures import FileStorage
 from config.db import get_db_connection
-from config.s3 import upload_to_s3, get_s3_url
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -60,35 +56,19 @@ def register():
             if cursor.fetchone():
                 return jsonify({'error': 'El correo electrónico ya está registrado'}), 400
 
-            # Upload photo to S3
-            s3_key = 'Fotos_Perfil/default_avatar.png'
+            # Photo URL/String or default
+            photo_url = 'default_avatar.png'
             if 'foto_perfil' in request.files and request.files['foto_perfil'].filename != '':
-                file = request.files['foto_perfil']
-                s3_key = upload_to_s3(file, 'Fotos_Perfil')
+                photo_url = request.files['foto_perfil'].filename
             elif data.get('foto_perfil'):
-                foto_base64 = data.get('foto_perfil')
-                mimetype = 'image/jpeg'
-                ext = 'jpg'
-                if ',' in foto_base64:
-                    header, base64_str = foto_base64.split(',', 1)
-                    match = re.search(r'data:(.*?);base64', header)
-                    if match:
-                        mimetype = match.group(1)
-                        ext = mimetype.split('/')[-1]
-                else:
-                    base64_str = foto_base64
-
-                image_bytes = base64.b64decode(base64_str)
-                file_io = io.BytesIO(image_bytes)
-                mock_file = FileStorage(stream=file_io, filename=f"profile.{ext}", content_type=mimetype)
-                s3_key = upload_to_s3(mock_file, 'Fotos_Perfil')
+                photo_url = data.get('foto_perfil')
 
             # Hash password to MD5
             hashed_password = md5_hash(password)
 
             # Insert into database
             sql = "INSERT INTO users (username, email, password_md5, profile_photo_url) VALUES (%s, %s, %s, %s) RETURNING id, created_at"
-            cursor.execute(sql, (username, email, hashed_password, s3_key))
+            cursor.execute(sql, (username, email, hashed_password, photo_url))
             connection.commit()
             row = cursor.fetchone()
             insert_id = row['id']
@@ -100,8 +80,7 @@ def register():
                 'id': insert_id,
                 'username': username,
                 'email': email,
-                'profile_photo_url': s3_key,
-                'profile_photo_url_full': get_s3_url(s3_key),
+                'profile_photo_url': photo_url,
                 'created_at': created_at
             }
         }), 201
@@ -147,8 +126,7 @@ def login():
                 'id': user['id'],
                 'username': user['username'],
                 'email': user['email'],
-                'profile_photo_url': user['profile_photo_url'],
-                'profile_photo_url_full': get_s3_url(user['profile_photo_url'])
+                'profile_photo_url': user['profile_photo_url']
             }
         }), 200
 
@@ -181,7 +159,6 @@ def get_profile():
             'username': user['username'],
             'email': user['email'],
             'profile_photo_url': user['profile_photo_url'],
-            'profile_photo_url_full': get_s3_url(user['profile_photo_url']),
             'created_at': user['created_at'],
             'updated_at': user['updated_at']
         }), 200
@@ -203,6 +180,7 @@ def update_profile():
         username = data.get('username')
         current_password = data.get('current_password')
         new_password = data.get('new_password')
+        foto_perfil = data.get('foto_perfil')
 
         if not user_id:
             return jsonify({'error': 'Se requiere el ID de usuario (userId)'}), 400
@@ -229,33 +207,17 @@ def update_profile():
                     return jsonify({'error': 'La contraseña actual es incorrecta'}), 401
                 password_to_save = md5_hash(new_password)
 
-            s3_key = user['profile_photo_url']
+            photo_url = user['profile_photo_url']
             if 'foto_perfil' in request.files and request.files['foto_perfil'].filename != '':
-                file = request.files['foto_perfil']
-                s3_key = upload_to_s3(file, 'Fotos_Perfil')
-            elif data.get('foto_perfil'):
-                foto_base64 = data.get('foto_perfil')
-                mimetype = 'image/jpeg'
-                ext = 'jpg'
-                if ',' in foto_base64:
-                    header, base64_str = foto_base64.split(',', 1)
-                    match = re.search(r'data:(.*?);base64', header)
-                    if match:
-                        mimetype = match.group(1)
-                        ext = mimetype.split('/')[-1]
-                else:
-                    base64_str = foto_base64
-
-                image_bytes = base64.b64decode(base64_str)
-                file_io = io.BytesIO(image_bytes)
-                mock_file = FileStorage(stream=file_io, filename=f"profile.{ext}", content_type=mimetype)
-                s3_key = upload_to_s3(mock_file, 'Fotos_Perfil')
+                photo_url = request.files['foto_perfil'].filename
+            elif foto_perfil:
+                photo_url = foto_perfil
 
             updated_username = username or user['username']
 
             cursor.execute(
                 "UPDATE users SET username = %s, password_md5 = %s, profile_photo_url = %s, updated_at = CURRENT_TIMESTAMP WHERE id = %s",
-                (updated_username, password_to_save, s3_key, user_id)
+                (updated_username, password_to_save, photo_url, user_id)
             )
             connection.commit()
 
@@ -265,8 +227,7 @@ def update_profile():
                 'id': user['id'],
                 'username': updated_username,
                 'email': user['email'],
-                'profile_photo_url': s3_key,
-                'profile_photo_url_full': get_s3_url(s3_key)
+                'profile_photo_url': photo_url
             }
         }), 200
 
