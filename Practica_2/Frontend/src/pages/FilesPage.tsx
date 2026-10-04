@@ -429,9 +429,9 @@ export const FilesPage: React.FC = () => {
                   }}
                   onClick={() => handleOpenViewer(file)}
                 >
-                  {isImage && file.file_url_full && file.file_url_full.startsWith('http') ? (
+                  {isImage && (file.file_url_full || file.file_url) && (file.file_url_full || file.file_url).startsWith('http') ? (
                     <img
-                      src={file.file_url_full}
+                      src={file.file_url_full || file.file_url}
                       alt={file.filename}
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       onError={(e) => {
@@ -701,9 +701,9 @@ export const FilesPage: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
-              {viewingFile.file_url_full && viewingFile.file_url_full.startsWith('http') && (
+              {(viewingFile.file_url_full || viewingFile.file_url) && (viewingFile.file_url_full || viewingFile.file_url).startsWith('http') && (
                 <a
-                  href={viewingFile.file_url_full}
+                  href={viewingFile.file_url_full || viewingFile.file_url}
                   target="_blank"
                   rel="noreferrer"
                   className="btn btn-secondary"

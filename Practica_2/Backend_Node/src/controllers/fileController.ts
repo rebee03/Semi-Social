@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import db from '../config/db';
 import { getUserId } from './authController';
+import { uploadToAzureBlob, deleteFromAzureBlob } from '../config/azureBlob';
 
 // 1. Get all files for a user
 export const getFiles = async (req: Request, res: Response): Promise<any> => {
@@ -65,13 +66,29 @@ export const uploadFile = async (req: Request, res: Response): Promise<any> => {
       originalName = req.file.originalname;
       fileType = req.file.mimetype || 'application/octet-stream';
       fileSize = req.file.size;
-      fileUrl = req.file.originalname;
+      fileUrl = await uploadToAzureBlob(
+        req.file.buffer,
+        req.file.originalname,
+        fileType,
+        `files/user_${userId}`
+      );
     } else {
       const { filename, original_name, file_type, file_content, file_url, file_size } = req.body;
       originalName = filename || original_name || `document_${Date.now()}.txt`;
       fileType = file_type || 'text/plain';
-      fileSize = file_size || (file_content ? Buffer.byteLength(file_content, 'utf8') : 0);
-      fileUrl = file_url || file_content || originalName;
+      const buffer = Buffer.from(file_content || '', 'utf8');
+      fileSize = file_size || buffer.length;
+
+      if (file_content) {
+        fileUrl = await uploadToAzureBlob(
+          buffer,
+          originalName,
+          fileType,
+          `files/user_${userId}`
+        );
+      } else {
+        fileUrl = file_url || originalName;
+      }
     }
 
     const filename = originalName;
@@ -135,10 +152,16 @@ export const deleteFile = async (req: Request, res: Response): Promise<any> => {
       return res.status(400).json({ error: 'Se requiere el ID de usuario (userId)' });
     }
 
-    const result = await db.query('DELETE FROM files WHERE id = $1 AND user_id = $2 RETURNING id', [id, userId]);
-    if (result.rows.length === 0) {
+    const check = await db.query('SELECT file_url FROM files WHERE id = $1 AND user_id = $2', [id, userId]);
+    if (check.rows.length === 0) {
       return res.status(404).json({ error: 'Archivo no encontrado' });
     }
+
+    const fileUrl = check.rows[0].file_url;
+    await db.query('DELETE FROM files WHERE id = $1 AND user_id = $2', [id, userId]);
+
+    // Clean up from Azure Blob Storage
+    deleteFromAzureBlob(fileUrl).catch((e) => console.error('Error deleting blob:', e));
 
     return res.status(200).json({
       message: 'Archivo eliminado exitosamente',
@@ -149,3 +172,4 @@ export const deleteFile = async (req: Request, res: Response): Promise<any> => {
     return res.status(500).json({ error: 'Error al eliminar el archivo', details: error.message });
   }
 };
+

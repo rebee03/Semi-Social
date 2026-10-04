@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from config.db import get_db_connection
 from routes.auth import get_user_id
+from config.azure_blob import upload_to_azure_blob, delete_from_azure_blob
 
 files_bp = Blueprint('files', __name__, url_prefix='/files')
 
@@ -113,17 +114,31 @@ def upload_file():
             file = request.files['file']
             original_name = file.filename
             file_type = file.content_type or 'application/octet-stream'
-            
-            file.seek(0, 2)
-            file_size = file.tell()
-            file.seek(0)
-            file_url = original_name
+            file_bytes = file.read()
+            file_size = len(file_bytes)
+
+            file_url = upload_to_azure_blob(
+                file_bytes,
+                original_name,
+                file_type,
+                f'files/user_{user_id}'
+            )
         else:
             original_name = data.get('filename') or data.get('original_name') or 'document.txt'
             file_type = data.get('file_type') or 'text/plain'
             file_content = data.get('file_content') or data.get('file_base64') or ''
-            file_size = int(data.get('file_size') or len(file_content.encode('utf-8')))
-            file_url = data.get('file_url') or file_content or original_name
+            file_bytes = file_content.encode('utf-8')
+            file_size = int(data.get('file_size') or len(file_bytes))
+
+            if file_content:
+                file_url = upload_to_azure_blob(
+                    file_bytes,
+                    original_name,
+                    file_type,
+                    f'files/user_{user_id}'
+                )
+            else:
+                file_url = data.get('file_url') or original_name
 
         filename = original_name
 
@@ -159,12 +174,20 @@ def delete_file(file_id):
 
         connection = get_db_connection()
         with connection.cursor() as cursor:
+            cursor.execute("SELECT file_url FROM files WHERE id = %s AND user_id = %s", (file_id, user_id))
+            file_row = cursor.fetchone()
+
+            if not file_row:
+                return jsonify({'error': 'Archivo no encontrado'}), 404
+
+            file_url = file_row['file_url']
+
             cursor.execute("DELETE FROM files WHERE id = %s AND user_id = %s RETURNING id", (file_id, user_id))
             deleted = cursor.fetchone()
             connection.commit()
 
-        if not deleted:
-            return jsonify({'error': 'Archivo no encontrado'}), 404
+        # Delete from Azure Blob Storage
+        delete_from_azure_blob(file_url)
 
         return jsonify({
             'message': 'Archivo eliminado exitosamente',
@@ -177,3 +200,4 @@ def delete_file(file_id):
     finally:
         if connection:
             connection.close()
+

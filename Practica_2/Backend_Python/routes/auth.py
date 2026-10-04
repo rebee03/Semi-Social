@@ -2,6 +2,7 @@ import re
 import hashlib
 from flask import Blueprint, request, jsonify
 from config.db import get_db_connection
+from config.azure_blob import upload_to_azure_blob
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -56,10 +57,16 @@ def register():
             if cursor.fetchone():
                 return jsonify({'error': 'El correo electrónico ya está registrado'}), 400
 
-            # Photo URL/String or default
+            # Photo upload to Azure Blob or default
             photo_url = 'default_avatar.png'
             if 'foto_perfil' in request.files and request.files['foto_perfil'].filename != '':
-                photo_url = request.files['foto_perfil'].filename
+                file = request.files['foto_perfil']
+                photo_url = upload_to_azure_blob(
+                    file.read(),
+                    file.filename,
+                    file.content_type or 'image/jpeg',
+                    'profile_photos'
+                )
             elif data.get('foto_perfil'):
                 photo_url = data.get('foto_perfil')
 
@@ -91,6 +98,7 @@ def register():
     finally:
         if connection:
             connection.close()
+
 
 # 2. Login User
 @auth_bp.route('/login', methods=['POST'])
@@ -209,7 +217,13 @@ def update_profile():
 
             photo_url = user['profile_photo_url']
             if 'foto_perfil' in request.files and request.files['foto_perfil'].filename != '':
-                photo_url = request.files['foto_perfil'].filename
+                file = request.files['foto_perfil']
+                photo_url = upload_to_azure_blob(
+                    file.read(),
+                    file.filename,
+                    file.content_type or 'image/jpeg',
+                    'profile_photos'
+                )
             elif foto_perfil:
                 photo_url = foto_perfil
 

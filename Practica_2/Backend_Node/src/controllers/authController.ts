@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import db from '../config/db';
 import crypto from 'crypto';
+import { uploadToAzureBlob } from '../config/azureBlob';
 
 const md5 = (text: string): string => crypto.createHash('md5').update(text).digest('hex');
 
@@ -41,8 +42,16 @@ export const register = async (req: Request, res: Response): Promise<any> => {
       return res.status(400).json({ error: 'El correo electrónico ya está registrado' });
     }
 
-    // Profile photo string/URL or default
-    const photoUrl: string = req.file ? req.file.originalname : (foto_perfil || 'default_avatar.png');
+    // Profile photo upload to Azure Blob or fallback
+    let photoUrl: string = foto_perfil || 'default_avatar.png';
+    if (req.file) {
+      photoUrl = await uploadToAzureBlob(
+        req.file.buffer,
+        req.file.originalname,
+        req.file.mimetype || 'image/jpeg',
+        'profile_photos'
+      );
+    }
 
     // Hash password to MD5
     const hashedPassword = md5(password);
@@ -184,7 +193,12 @@ export const updateProfile = async (req: Request, res: Response): Promise<any> =
 
     let photoUrl = user.profile_photo_url;
     if (req.file) {
-      photoUrl = req.file.originalname;
+      photoUrl = await uploadToAzureBlob(
+        req.file.buffer,
+        req.file.originalname,
+        req.file.mimetype || 'image/jpeg',
+        'profile_photos'
+      );
     } else if (foto_perfil) {
       photoUrl = foto_perfil;
     }
