@@ -142,7 +142,7 @@ export const deleteFile = async (req: Request, res: Response): Promise<any> => {
 
     return res.status(200).json({
       message: 'Archivo eliminado exitosamente',
-      id: parseInt(id, 10)
+      id: parseInt(String(id), 10)
     });
   } catch (error: any) {
     console.error('Error in deleteFile controller:', error);
