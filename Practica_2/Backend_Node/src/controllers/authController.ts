@@ -1,6 +1,5 @@
 import { Request, Response } from 'express';
 import db from '../config/db';
-import { uploadToS3, uploadBufferToS3, getS3Url } from '../config/s3';
 import crypto from 'crypto';
 
 const md5 = (text: string): string => crypto.createHash('md5').update(text).digest('hex');
@@ -12,7 +11,7 @@ export const getUserId = (req: Request): any => {
 // 1. Register User
 export const register = async (req: Request, res: Response): Promise<any> => {
   try {
-    const { username, email, password, confirmPassword } = req.body;
+    const { username, email, password, confirmPassword, foto_perfil } = req.body;
 
     // Validate presence of fields
     if (!username || !email || !password || !confirmPassword) {
@@ -42,31 +41,8 @@ export const register = async (req: Request, res: Response): Promise<any> => {
       return res.status(400).json({ error: 'El correo electrónico ya está registrado' });
     }
 
-    let s3Key: string = '';
-
-    if (req.file) {
-      // Upload photo to S3 from multipart file
-      s3Key = await uploadToS3(req.file, 'Fotos_Perfil');
-    } else if (req.body.foto_perfil) {
-      // Handle Base64 string if sent via JSON
-      const base64Data = req.body.foto_perfil;
-      const matches = base64Data.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
-      let buffer: Buffer;
-      let mimetype = 'image/jpeg';
-      let extension = 'jpg';
-
-      if (matches && matches.length === 3) {
-        mimetype = matches[1];
-        extension = mimetype.split('/')[1] || 'jpg';
-        buffer = Buffer.from(matches[2], 'base64');
-      } else {
-        buffer = Buffer.from(base64Data, 'base64');
-      }
-
-      s3Key = await uploadBufferToS3(buffer, `profile.${extension}`, mimetype, 'Fotos_Perfil');
-    } else {
-      return res.status(400).json({ error: 'La foto de perfil es obligatoria (debe ser un archivo o string Base64)' });
-    }
+    // Profile photo string/URL or default
+    const photoUrl: string = req.file ? req.file.originalname : (foto_perfil || 'default_avatar.png');
 
     // Hash password to MD5
     const hashedPassword = md5(password);
@@ -74,7 +50,7 @@ export const register = async (req: Request, res: Response): Promise<any> => {
     // Insert into DB
     const result = await db.query(
       'INSERT INTO users (username, email, password_md5, profile_photo_url) VALUES ($1, $2, $3, $4) RETURNING id, created_at',
-      [username, email, hashedPassword, s3Key]
+      [username, email, hashedPassword, photoUrl]
     );
 
     const insertedUser = result.rows[0];
@@ -85,8 +61,7 @@ export const register = async (req: Request, res: Response): Promise<any> => {
         id: insertedUser.id,
         username,
         email,
-        profile_photo_url: s3Key,
-        profile_photo_url_full: getS3Url(s3Key),
+        profile_photo_url: photoUrl,
         created_at: insertedUser.created_at
       }
     });
@@ -130,8 +105,7 @@ export const login = async (req: Request, res: Response): Promise<any> => {
         id: user.id,
         username: user.username,
         email: user.email,
-        profile_photo_url: user.profile_photo_url,
-        profile_photo_url_full: getS3Url(user.profile_photo_url)
+        profile_photo_url: user.profile_photo_url
       }
     });
   } catch (error: any) {
@@ -163,7 +137,6 @@ export const getProfile = async (req: Request, res: Response): Promise<any> => {
       username: user.username,
       email: user.email,
       profile_photo_url: user.profile_photo_url,
-      profile_photo_url_full: getS3Url(user.profile_photo_url),
       created_at: user.created_at,
       updated_at: user.updated_at
     });
@@ -177,7 +150,7 @@ export const getProfile = async (req: Request, res: Response): Promise<any> => {
 export const updateProfile = async (req: Request, res: Response): Promise<any> => {
   try {
     const userId = getUserId(req);
-    const { username, current_password, new_password } = req.body;
+    const { username, current_password, new_password, foto_perfil } = req.body;
 
     if (!userId) {
       return res.status(400).json({ error: 'Se requiere el ID de usuario (userId)' });
@@ -209,32 +182,18 @@ export const updateProfile = async (req: Request, res: Response): Promise<any> =
       passwordToSave = md5(new_password);
     }
 
-    let s3Key = user.profile_photo_url;
+    let photoUrl = user.profile_photo_url;
     if (req.file) {
-      s3Key = await uploadToS3(req.file, 'Fotos_Perfil');
-    } else if (req.body.foto_perfil) {
-      const base64Data = req.body.foto_perfil;
-      const matches = base64Data.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
-      let buffer: Buffer;
-      let mimetype = 'image/jpeg';
-      let extension = 'jpg';
-
-      if (matches && matches.length === 3) {
-        mimetype = matches[1];
-        extension = mimetype.split('/')[1] || 'jpg';
-        buffer = Buffer.from(matches[2], 'base64');
-      } else {
-        buffer = Buffer.from(base64Data, 'base64');
-      }
-
-      s3Key = await uploadBufferToS3(buffer, `profile.${extension}`, mimetype, 'Fotos_Perfil');
+      photoUrl = req.file.originalname;
+    } else if (foto_perfil) {
+      photoUrl = foto_perfil;
     }
 
     const updatedUsername = username || user.username;
 
     await db.query(
       'UPDATE users SET username = $1, password_md5 = $2, profile_photo_url = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $4',
-      [updatedUsername, passwordToSave, s3Key, userId]
+      [updatedUsername, passwordToSave, photoUrl, userId]
     );
 
     return res.status(200).json({
@@ -243,8 +202,7 @@ export const updateProfile = async (req: Request, res: Response): Promise<any> =
         id: user.id,
         username: updatedUsername,
         email: user.email,
-        profile_photo_url: s3Key,
-        profile_photo_url_full: getS3Url(s3Key)
+        profile_photo_url: photoUrl
       }
     });
   } catch (error: any) {
