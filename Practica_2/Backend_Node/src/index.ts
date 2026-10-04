@@ -5,6 +5,7 @@ dotenv.config();
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import router from './routes';
+import db, { testDbConnection } from './config/db';
 
 const app = express();
 const port = parseInt(process.env.PORT || '3000', 10);
@@ -36,10 +37,12 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
 });
 
 // Start HTTP Server
-app.listen(port, '0.0.0.0', () => {
+app.listen(port, '0.0.0.0', async () => {
   console.log(`====================================================`);
   console.log(` TaskFlow + CloudDrive Node.js Backend (TypeScript) `);
   console.log(` Listening on port: ${port}                        `);
   console.log(` Status endpoint: http://0.0.0.0:${port}/health      `);
   console.log(`====================================================`);
+  await testDbConnection();
 });
+

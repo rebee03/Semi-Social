@@ -11,6 +11,7 @@ load_dotenv()
 from routes.auth import auth_bp
 from routes.tasks import tasks_bp
 from routes.files import files_bp
+from config.db import test_db_connection
 
 app = Flask(__name__)
 CORS(app)
@@ -69,6 +70,8 @@ if __name__ == '__main__':
     print(f"====================================================")
     print(f" TaskFlow + CloudDrive Python Backend (Flask)       ")
     print(f" Listening on port: {port}                         ")
-    print(f" Status endpoint: http://0.0.0.0:{port}/health       ")
+    print(f" Status endpoint: http://0.0.0.0:${port}/health       ")
     print(f"====================================================")
+    test_db_connection()
     app.run(host='0.0.0.0', port=port, debug=False)
+
