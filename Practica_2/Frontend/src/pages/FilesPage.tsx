@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { fetchFiles, uploadFile, deleteFile } from '../services/api';
+import { fetchFiles, uploadFileViaServerlessAPIM, deleteFile } from '../services/api';
 import { FileItem } from '../types';
 import { Modal } from '../components/Modal';
 import {
@@ -28,9 +28,7 @@ export const FilesPage: React.FC = () => {
   // Upload Modal State
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [customTextContent, setCustomTextContent] = useState('');
-  const [customFileName, setCustomFileName] = useState('');
-  const [uploadMode, setUploadMode] = useState<'file' | 'text'>('file');
+  const [uploadMode, setUploadMode] = useState<'image' | 'text'>('image');
   const [isUploading, setIsUploading] = useState(false);
 
   // File Viewer Modal State
@@ -68,47 +66,40 @@ export const FilesPage: React.FC = () => {
     e.preventDefault();
     if (!user) return;
 
+    if (!selectedFile) {
+      showToast(
+        uploadMode === 'image'
+          ? 'Por favor selecciona una imagen para cargar'
+          : 'Por favor selecciona un documento de texto para cargar',
+        'warning'
+      );
+      return;
+    }
+
     setIsUploading(true);
     try {
-      if (uploadMode === 'file') {
-        if (!selectedFile) {
-          showToast('Selecciona un archivo para subir', 'warning');
-          return;
-        }
+      const isImage = uploadMode === 'image';
+      // Route via Azure API Management & Azure Functions (Serverless Architecture)
+      const res = await uploadFileViaServerlessAPIM({
+        isImage,
+        file: selectedFile,
+        filename: selectedFile.name,
+        userId: user.id
+      });
 
-        const formData = new FormData();
-        formData.append('userId', String(user.id));
-        formData.append('file', selectedFile);
-
-        const res = await uploadFile(formData, user.id);
-        setFiles((prev) => [res.file, ...prev]);
-        showToast('Archivo subido exitosamente', 'success');
-      } else {
-        if (!customFileName.trim() || !customTextContent.trim()) {
-          showToast('Nombre y contenido del archivo son requeridos', 'warning');
-          return;
-        }
-
-        const fileNameFormatted = customFileName.endsWith('.txt') ? customFileName : `${customFileName}.txt`;
-        const res = await uploadFile(
-          {
-            userId: user.id,
-            filename: fileNameFormatted,
-            file_type: 'text/plain',
-            file_content: customTextContent
-          },
-          user.id
-        );
-        setFiles((prev) => [res.file, ...prev]);
-        showToast('Documento guardado exitosamente', 'success');
-      }
+      setFiles((prev) => [res.file, ...prev]);
+      showToast(
+        isImage
+          ? 'Imagen cargada exitosamente a Azure Functions y Storage'
+          : 'Documento cargado exitosamente a Azure Functions y Storage',
+        'success'
+      );
 
       setIsUploadModalOpen(false);
       setSelectedFile(null);
-      setCustomFileName('');
-      setCustomTextContent('');
     } catch (err: any) {
-      showToast(err.message || 'Error al cargar el archivo', 'error');
+      console.error('Error uploading file via APIM:', err);
+      showToast(err.message || 'Error al cargar el archivo a través de APIM', 'error');
     } finally {
       setIsUploading(false);
     }
@@ -389,7 +380,7 @@ export const FilesPage: React.FC = () => {
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
             {searchQuery
               ? 'No se encontraron archivos que coincidan con la búsqueda.'
-              : 'Sube un archivo o crea una nota de texto para almacenarla.'}
+              : 'Sube una imagen o documento de texto para almacenarlo en CloudDrive.'}
           </p>
         </div>
       ) : (
@@ -516,102 +507,111 @@ export const FilesPage: React.FC = () => {
       {/* Upload File Modal */}
       <Modal
         isOpen={isUploadModalOpen}
-        onClose={() => setIsUploadModalOpen(false)}
-        title="Subir Archivo"
+        onClose={() => {
+          setIsUploadModalOpen(false);
+          setSelectedFile(null);
+        }}
+        title="Subir Archivo a CloudDrive"
       >
         <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem' }}>
           <button
             type="button"
-            className={`btn ${uploadMode === 'file' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ flex: 1, fontSize: '0.85rem' }}
-            onClick={() => setUploadMode('file')}
+            className={`btn ${uploadMode === 'image' ? 'btn-primary' : 'btn-secondary'}`}
+            style={{ flex: 1, fontSize: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
+            onClick={() => {
+              setUploadMode('image');
+              setSelectedFile(null);
+            }}
           >
-            Subir Archivo / Imagen
+            <ImageIcon size={16} /> Cargar Imagen
           </button>
           <button
             type="button"
             className={`btn ${uploadMode === 'text' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ flex: 1, fontSize: '0.85rem' }}
-            onClick={() => setUploadMode('text')}
+            style={{ flex: 1, fontSize: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
+            onClick={() => {
+              setUploadMode('text');
+              setSelectedFile(null);
+            }}
           >
-            Documento de Texto
+            <FileText size={16} /> Cargar Documento de Texto
           </button>
         </div>
 
         <form onSubmit={handleUploadSubmit}>
-          {uploadMode === 'file' ? (
-            <div>
-              <div
-                style={{
-                  border: '1px dashed var(--c-dark-2)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '2rem 1.25rem',
-                  textAlign: 'center',
-                  backgroundColor: 'var(--bg-input)',
-                  cursor: 'pointer',
-                  marginBottom: '1.25rem'
-                }}
-                onClick={() => document.getElementById('file-upload-input')?.click()}
-              >
-                <UploadCloud size={36} color="var(--c-accent)" style={{ marginBottom: '0.5rem' }} />
-                <h4 style={{ fontSize: '0.95rem', marginBottom: '0.2rem' }}>
-                  {selectedFile ? selectedFile.name : 'Haz clic para seleccionar un archivo'}
-                </h4>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
-                  Imágenes (.png, .jpg, .svg) o archivos de texto (.txt, .md, .pdf)
-                </p>
-                {selectedFile && (
-                  <span className="badge badge-success" style={{ marginTop: '0.5rem' }}>
-                    {formatFileSize(selectedFile.size)} • Listo
-                  </span>
-                )}
-              </div>
-              <input
-                id="file-upload-input"
-                type="file"
-                style={{ display: 'none' }}
-                onChange={handleFileSelect}
-              />
-            </div>
-          ) : (
-            <div>
-              <div className="form-group">
-                <label className="form-label">Nombre del Documento</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="ej. notas.txt"
-                  value={customFileName}
-                  onChange={(e) => setCustomFileName(e.target.value)}
-                  required
-                />
-              </div>
+          <div>
+            <div
+              style={{
+                border: '1px dashed var(--border-color)',
+                borderRadius: 'var(--radius-md)',
+                padding: '2rem 1.25rem',
+                textAlign: 'center',
+                backgroundColor: 'var(--bg-input)',
+                cursor: 'pointer',
+                marginBottom: '1.25rem',
+                transition: 'all 0.2s ease'
+              }}
+              onClick={() => document.getElementById('cloud-file-input')?.click()}
+            >
+              {uploadMode === 'image' ? (
+                <ImageIcon size={38} color="var(--c-accent)" style={{ marginBottom: '0.6rem' }} />
+              ) : (
+                <FileText size={38} color="var(--c-accent)" style={{ marginBottom: '0.6rem' }} />
+              )}
 
-              <div className="form-group">
-                <label className="form-label">Contenido</label>
-                <textarea
-                  className="form-input"
-                  rows={5}
-                  placeholder="Escribe el texto aquí..."
-                  value={customTextContent}
-                  onChange={(e) => setCustomTextContent(e.target.value)}
-                  required
-                />
-              </div>
+              <h4 style={{ fontSize: '0.95rem', marginBottom: '0.3rem' }}>
+                {selectedFile ? selectedFile.name : (
+                  uploadMode === 'image'
+                    ? 'Haz clic para seleccionar una imagen'
+                    : 'Haz clic para seleccionar un documento de texto'
+                )}
+              </h4>
+
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                {uploadMode === 'image'
+                  ? 'Formatos admitidos: .png, .jpg, .jpeg, .webp, .svg'
+                  : 'Formatos admitidos: .txt, .csv, .md, .log, .json, .pdf, .docx'}
+              </p>
+
+              {selectedFile && (
+                <div style={{ marginTop: '0.75rem', display: 'flex', justifyContent: 'center', gap: '0.5rem' }}>
+                  <span className="badge badge-success">
+                    {formatFileSize(selectedFile.size)} • Listo para subir
+                  </span>
+                </div>
+              )}
             </div>
-          )}
+
+            <input
+              id="cloud-file-input"
+              key={uploadMode}
+              type="file"
+              accept={
+                uploadMode === 'image'
+                  ? 'image/*'
+                  : '.txt,.csv,.md,.log,.json,.pdf,.docx,.doc,text/*'
+              }
+              style={{ display: 'none' }}
+              onChange={handleFileSelect}
+            />
+          </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.25rem' }}>
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => setIsUploadModalOpen(false)}
+              onClick={() => {
+                setIsUploadModalOpen(false);
+                setSelectedFile(null);
+              }}
               disabled={isUploading}
             >
               Cancelar
             </button>
-            <button type="submit" className="btn btn-primary" disabled={isUploading}>
-              {isUploading ? 'Subiendo...' : 'Guardar Archivo'}
+            <button type="submit" className="btn btn-primary" disabled={isUploading || !selectedFile}>
+              {isUploading
+                ? 'Subiendo a Azure Functions...'
+                : (uploadMode === 'image' ? 'Subir Imagen' : 'Subir Documento')}
             </button>
           </div>
         </form>
