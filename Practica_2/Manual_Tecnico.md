@@ -195,19 +195,23 @@ Esto autoriza a la función serverless a subir y modificar blobs de forma nativa
 ### 5.2. Entorno de Microsoft Azure
 
 - **Azure Blob Storage (Static Web & CloudDrive Containers)**
-  ![Blob Storage]()
+  ![Blob Storage](./img/Static%20Web.jpeg)
+
+  ![Blob Storage](./img/Contenedores.jpeg)
 
 - **Azure Virtual Machines (Ubuntu VMs Node y Python)**
-  ![Azure VMs]()
+  ![Azure VMs](./img/VM.jpeg)
 
 - **Azure Load Balancer (Reglas y Backend Pool)**
-  ![Azure Load Balancer]()
+  ![Azure Load Balancer](./img/Load%20Balancer.jpeg)
 
 - **Azure Functions**
-  ![Azure Functions]()
+  ![Azure Functions](./img/Funciones.jpeg)
 
 - **Azure API Management (APIM)**
-  ![API Management]()
+  ![API Management](./img/APIM.jpeg)
+
+  ![API Management](./img/API.jpeg)
 
 ---
 
@@ -241,3 +245,27 @@ Tras implementar la misma arquitectura en ambas plataformas, se destacan las sig
 - **Azure** utiliza una jerarquía basada en Storage Accounts que alojan diferentes Containers, automatizando la exposición web mediante el contenedor reservado `$web`.
 
 En términos generales, ambas plataformas permiten construir arquitecturas altamente disponibles y escalables. Sin embargo, presentan diferencias importantes en la organización de recursos, administración de identidades, servicios serverless, balanceo de carga y almacenamiento estático. La implementación de TaskFlow + CloudDrive permitió comprobar de manera práctica que ambos proveedores ofrecen servicios equivalentes, aunque con diferentes modelos de configuración y administración.
+
+---
+
+## Diagramas de la arquitectura en la nube, infraestructura y Entidad-Relación
+
+### Arquitectura General de la Aplicación TaskFlow + CloudDrive
+
+Acá se ilustra el flujo general de la aplicación, mostrando cómo el usuario interactúa con la capa de frontend estático alojada en Amazon S3 o Azure Blob Storage. 
+
+![Diagrama](./img/Diagrama.jpeg)
+
+### Topología Detallada de Red y Servicios (AWS y Microsoft Azure)
+
+En este esquema se detalla la configuración específica y la separación de entornos entre AWS Cloud (izquierda) y Microsoft Azure Cloud (derecha). Se puede observar cómo ambas infraestructuras comparten la misma base de datos centralizada (Amazon RDS).
+
+![Arquitectura](./img/Arquitectura.jpeg)
+
+### Modelo Entidad-Relación (ER) de la Base de Datos
+
+Se representa la estructura de la base de datos relacional alojada en Amazon RDS. El modelo consta de tres tablas principales: users (usuarios), tasks (tareas) y files (archivos).
+
+![ER](./img/ER.jpeg)
+
+---
