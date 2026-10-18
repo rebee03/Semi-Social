@@ -71,7 +71,7 @@ export const localFacultyBot: FacultyBot = {
       return 'Consulta el horario oficial de la Facultad de Ingenieria en sus canales institucionales.';
     }
 
-    if (normalized.includes('inscripcion') || normalized.includes('inscripcion')) {
+    if (normalized.includes('inscripcion')) {
       return 'Para inscripciones revisa las fechas publicadas por la Facultad de Ingenieria.';
     }
 
