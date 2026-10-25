@@ -1,0 +1,8 @@
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/uploads/
+backend/dist/
+backend/coverage/
+backend/node_modules/
+*.log
