@@ -18,6 +18,7 @@
     "smoke:socket": "tsx scripts/socket-smoke.ts"
   },
   "dependencies": {
+    "aws-jwt-verify": "^5.2.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
