@@ -2,15 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { query, withTransaction } from '../../database/pool';
 import { AppError } from '../../utils/http';
 
+export const CHAT_NOTIFICATION_CHANNEL = 'semi_social_chat';
+
 export interface ChatMessage {
   id: string;
-  conversation_id: string;
-  sender_id: string;
-  body: string;
-  created_at: Date;
-  read_at: Date | null;
-  sender_username?: string;
-  sender_full_name?: string;
+  from: string;
+  to: string;
+  content: string;
+  createdAt: Date;
 }
 
 function orderedUsers(first: string, second: string): [string, string] {
@@ -25,15 +24,26 @@ export async function assertFriends(userId: string, otherUserId: string): Promis
   );
 
   if (result.rowCount === 0) {
-    throw new AppError(403, 'Solo puedes conversar con un amigo', 'NOT_FRIENDS');
+    throw new AppError(403, 'Solo puedes chatear con tus amigos', 'NOT_FRIENDS');
   }
 }
 
-export async function ensureConversation(userId: string, friendId: string): Promise<string> {
-  await assertFriends(userId, friendId);
-  const [userA, userB] = orderedUsers(userId, friendId);
+export async function sendDirectMessage(
+  senderId: string,
+  recipientId: string,
+  content: string
+): Promise<ChatMessage> {
+  const [userA, userB] = orderedUsers(senderId, recipientId);
 
   return withTransaction(async (client) => {
+    const friendship = await client.query(
+      'SELECT 1 FROM friendships WHERE user_a_id = $1 AND user_b_id = $2',
+      [userA, userB]
+    );
+    if (friendship.rowCount === 0) {
+      throw new AppError(403, 'Solo puedes chatear con tus amigos', 'NOT_FRIENDS');
+    }
+
     await client.query(
       `INSERT INTO conversations (id, user_a_id, user_b_id)
        VALUES ($1, $2, $3)
@@ -41,77 +51,57 @@ export async function ensureConversation(userId: string, friendId: string): Prom
       [randomUUID(), userA, userB]
     );
     const conversation = await client.query<{ id: string }>(
-      `SELECT id FROM conversations WHERE user_a_id = $1 AND user_b_id = $2`,
+      'SELECT id FROM conversations WHERE user_a_id = $1 AND user_b_id = $2',
       [userA, userB]
     );
-    return conversation.rows[0].id;
+    const inserted = await client.query<{ id: string; body: string; created_at: Date }>(
+      `INSERT INTO messages (id, conversation_id, sender_id, body)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, body, created_at`,
+      [randomUUID(), conversation.rows[0].id, senderId, content.trim()]
+    );
+    const message: ChatMessage = {
+      id: inserted.rows[0].id,
+      from: senderId,
+      to: recipientId,
+      content: inserted.rows[0].body,
+      createdAt: inserted.rows[0].created_at
+    };
+
+    // PostgreSQL entrega NOTIFY al confirmar la transaccion, despues de persistir.
+    await client.query('SELECT pg_notify($1, $2)', [
+      CHAT_NOTIFICATION_CHANNEL,
+      JSON.stringify(message)
+    ]);
+    return message;
   });
 }
 
-export async function assertConversationParticipant(
-  conversationId: string,
-  userId: string
-): Promise<void> {
-  const result = await query(
-    `SELECT 1 FROM conversations
-     WHERE id = $1 AND (user_a_id = $2 OR user_b_id = $2)`,
-    [conversationId, userId]
-  );
-
-  if (result.rowCount === 0) {
-    throw new AppError(403, 'No tienes acceso a esta conversacion', 'CONVERSATION_FORBIDDEN');
-  }
-}
-
-export async function createMessage(
-  conversationId: string,
-  senderId: string,
-  body: string
-): Promise<ChatMessage> {
-  await assertConversationParticipant(conversationId, senderId);
-  const result = await query<ChatMessage>(
-    `INSERT INTO messages (id, conversation_id, sender_id, body)
-     VALUES ($1, $2, $3, $4)
-     RETURNING id, conversation_id, sender_id, body, created_at, read_at`,
-    [randomUUID(), conversationId, senderId, body.trim()]
-  );
-  return result.rows[0];
-}
-
-export async function listMessages(
-  conversationId: string,
+export async function listDirectMessages(
   userId: string,
-  limit = 50,
-  before?: string
+  friendId: string
 ): Promise<ChatMessage[]> {
-  await assertConversationParticipant(conversationId, userId);
-  const safeLimit = Math.min(Math.max(limit, 1), 100);
-  const result = await query<ChatMessage>(
-    `SELECT m.id, m.conversation_id, m.sender_id, m.body, m.created_at, m.read_at,
-            u.username AS sender_username,
-            u.full_name AS sender_full_name
-     FROM messages m
-     INNER JOIN users u ON u.id = m.sender_id
-     WHERE m.conversation_id = $1
-       AND ($2::timestamptz IS NULL OR m.created_at < $2::timestamptz)
-     ORDER BY m.created_at DESC
-     LIMIT $3`,
-    [conversationId, before ?? null, safeLimit]
+  await assertFriends(userId, friendId);
+  const [userA, userB] = orderedUsers(userId, friendId);
+  const result = await query<{
+    id: string;
+    sender_id: string;
+    body: string;
+    created_at: Date;
+  }>(
+    `SELECT m.id, m.sender_id, m.body, m.created_at
+     FROM conversations c
+     INNER JOIN messages m ON m.conversation_id = c.id
+     WHERE c.user_a_id = $1 AND c.user_b_id = $2
+     ORDER BY m.created_at ASC`,
+    [userA, userB]
   );
 
-  return result.rows.reverse();
-}
-
-export function mapMessage(message: ChatMessage) {
-  return {
+  return result.rows.map((message) => ({
     id: message.id,
-    conversationId: message.conversation_id,
-    senderId: message.sender_id,
-    body: message.body,
-    createdAt: message.created_at,
-    readAt: message.read_at,
-    sender: message.sender_username
-      ? { username: message.sender_username, fullName: message.sender_full_name }
-      : undefined
-  };
+    from: message.sender_id,
+    to: message.sender_id === userId ? friendId : userId,
+    content: message.body,
+    createdAt: message.created_at
+  }));
 }

@@ -5,11 +5,14 @@ import { env } from './config/env';
 import { registerChatGateway } from './realtime/chat.gateway';
 
 const httpServer = createServer(app);
-const io = registerChatGateway(httpServer);
+let chatGateway: Awaited<ReturnType<typeof registerChatGateway>>;
 
-httpServer.listen(env.PORT, env.HOST, () => {
-  console.log(`Semi-Social backend escuchando en http://${env.HOST}:${env.PORT}`);
-});
+async function start(): Promise<void> {
+  chatGateway = await registerChatGateway(httpServer);
+  httpServer.listen(env.PORT, env.HOST, () => {
+    console.log(`Semi-Social backend escuchando en http://${env.HOST}:${env.PORT}`);
+  });
+}
 
 let shuttingDown = false;
 
@@ -21,9 +24,7 @@ async function shutdown(signal: string): Promise<void> {
   shuttingDown = true;
   console.log(`Recibida senal ${signal}; cerrando recursos...`);
 
-  await new Promise<void>((resolve) => {
-    io.close(() => resolve());
-  });
+  await chatGateway?.close();
   await new Promise<void>((resolve, reject) => {
     httpServer.close((error) => (error ? reject(error) : resolve()));
   });
@@ -33,3 +34,8 @@ async function shutdown(signal: string): Promise<void> {
 
 process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
+
+void start().catch((error: unknown) => {
+  console.error('No se pudo iniciar el servidor:', error);
+  process.exitCode = 1;
+});

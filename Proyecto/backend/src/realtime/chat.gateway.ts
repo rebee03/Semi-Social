@@ -1,124 +1,113 @@
-import type { Server as HttpServer } from 'node:http';
-import { Server, Socket } from 'socket.io';
+import type { Server as HttpServer, IncomingMessage } from 'node:http';
+import type { Duplex } from 'node:stream';
+import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
+import { getTokenVerifier } from '../auth/token-verifier';
 import { query } from '../database/pool';
-import { env } from '../config/env';
-import { createMessage, assertConversationParticipant, listMessages, mapMessage } from '../modules/chat/chat.service';
-import { AppError } from '../utils/http';
-import { verifyAccessToken } from '../utils/jwt';
+import { sendDirectMessage, type ChatMessage } from '../modules/chat/chat.service';
+import { ChatNotificationSubscriber } from './chat.notifications';
 
-interface ChatSocketData {
+interface AuthenticatedSocket extends WebSocket {
   userId: string;
 }
 
-type ChatSocket = Socket<Record<string, never>, Record<string, never>, Record<string, never>, ChatSocketData>;
-
-const sendSchema = z.object({
-  conversationId: z.string().uuid(),
-  body: z.string().trim().min(1).max(2_000)
+const incomingMessageSchema = z.object({
+  type: z.literal('message'),
+  to: z.string().uuid(),
+  content: z.string().trim().min(1).max(2_000)
 });
 
-const conversationSchema = z.object({ conversationId: z.string().uuid() });
-
-function tokenFromSocket(socket: ChatSocket): string {
-  const authToken = socket.handshake.auth?.token;
-  const header = socket.handshake.headers.authorization;
-  const token = typeof authToken === 'string' ? authToken : header?.replace(/^Bearer\s+/i, '');
-
-  if (!token) {
-    throw new AppError(401, 'Socket requiere token', 'AUTH_REQUIRED');
-  }
-
-  return token;
+function rejectUpgrade(socket: Duplex, status = '401 Unauthorized'): void {
+  socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
+  socket.destroy();
 }
 
-function acknowledge(ack: ((value: unknown) => void) | undefined, value: unknown): void {
-  ack?.(value);
-}
+export async function registerChatGateway(httpServer: HttpServer): Promise<{
+  close(): Promise<void>;
+}> {
+  const verifier = getTokenVerifier();
+  const webSocketServer = new WebSocketServer({ noServer: true });
+  const connections = new Map<string, Set<AuthenticatedSocket>>();
 
-export function registerChatGateway(httpServer: HttpServer): Server {
-  const io = new Server(httpServer, {
-    cors: { origin: env.CORS_ORIGIN === '*' ? true : env.CORS_ORIGIN }
-  });
-
-  io.use(async (socket, next) => {
-    try {
-      const typedSocket = socket as ChatSocket;
-      const user = verifyAccessToken(tokenFromSocket(typedSocket));
-      const exists = await query('SELECT 1 FROM users WHERE id = $1', [user.id]);
-
-      if (exists.rowCount === 0) {
-        throw new AppError(401, 'Usuario no encontrado', 'USER_NOT_FOUND');
+  const deliver = (message: ChatMessage) => {
+    const payload = JSON.stringify({ type: 'message', message });
+    for (const userId of new Set([message.from, message.to])) {
+      for (const client of connections.get(userId) ?? []) {
+        if (client.readyState === WebSocket.OPEN) client.send(payload);
       }
-
-      typedSocket.data.userId = user.id;
-      next();
-    } catch (error) {
-      next(error instanceof Error ? error : new Error('No autorizado'));
     }
-  });
+  };
+  const notifications = new ChatNotificationSubscriber(deliver);
+  await notifications.start();
 
-  io.on('connection', (socket) => {
-    const chatSocket = socket as ChatSocket;
-    const userRoom = `user:${chatSocket.data.userId}`;
-    chatSocket.join(userRoom);
-
-    chatSocket.on('chat:join', async (payload: unknown, ack?: (value: unknown) => void) => {
+  const onUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
+    void (async () => {
       try {
-        const { conversationId } = conversationSchema.parse(payload);
-        await assertConversationParticipant(conversationId, chatSocket.data.userId);
-        await chatSocket.join(`conversation:${conversationId}`);
-        acknowledge(ack, { ok: true, conversationId });
-      } catch (error) {
-        acknowledge(ack, { ok: false, error: error instanceof Error ? error.message : 'No autorizado' });
-      }
-    });
+        const url = new URL(request.url ?? '', `http://${request.headers.host ?? 'localhost'}`);
+        if (url.pathname !== '/ws') {
+          rejectUpgrade(socket, '404 Not Found');
+          return;
+        }
 
-    chatSocket.on('chat:history', async (payload: unknown, ack?: (value: unknown) => void) => {
-      try {
-        const { conversationId } = conversationSchema.parse(payload);
-        const messages = await listMessages(conversationId, chatSocket.data.userId);
-        acknowledge(ack, { ok: true, messages: messages.map(mapMessage) });
-      } catch (error) {
-        acknowledge(ack, { ok: false, error: error instanceof Error ? error.message : 'No autorizado' });
-      }
-    });
+        const token = url.searchParams.get('token');
+        if (!token) {
+          rejectUpgrade(socket);
+          return;
+        }
 
-    chatSocket.on('chat:send', async (payload: unknown, ack?: (value: unknown) => void) => {
-      try {
-        const input = sendSchema.parse(payload);
-        const message = await createMessage(
-          input.conversationId,
-          chatSocket.data.userId,
-          input.body
-        );
-        const mappedMessage = mapMessage(message);
-        io.to(`conversation:${input.conversationId}`).emit('chat:message', mappedMessage);
-        acknowledge(ack, { ok: true, message: mappedMessage });
-      } catch (error) {
-        acknowledge(ack, { ok: false, error: error instanceof Error ? error.message : 'No se pudo enviar' });
-      }
-    });
+        const tokenUser = await verifier.verify(token);
+        const user = await query<{ id: string }>('SELECT id FROM users WHERE id = $1', [tokenUser.id]);
+        if (user.rowCount === 0) {
+          rejectUpgrade(socket);
+          return;
+        }
 
-    chatSocket.on('chat:read', async (payload: unknown, ack?: (value: unknown) => void) => {
-      try {
-        const { conversationId } = conversationSchema.parse(payload);
-        await assertConversationParticipant(conversationId, chatSocket.data.userId);
-        await query(
-          `UPDATE messages SET read_at = NOW()
-           WHERE conversation_id = $1 AND sender_id <> $2 AND read_at IS NULL`,
-          [conversationId, chatSocket.data.userId]
-        );
-        io.to(`conversation:${conversationId}`).emit('chat:read', {
-          conversationId,
-          userId: chatSocket.data.userId
+        webSocketServer.handleUpgrade(request, socket, head, (client) => {
+          const authenticated = client as AuthenticatedSocket;
+          authenticated.userId = tokenUser.id;
+          webSocketServer.emit('connection', authenticated, request);
         });
-        acknowledge(ack, { ok: true });
-      } catch (error) {
-        acknowledge(ack, { ok: false, error: error instanceof Error ? error.message : 'No autorizado' });
+      } catch {
+        rejectUpgrade(socket);
       }
+    })();
+  };
+  httpServer.on('upgrade', onUpgrade);
+
+  webSocketServer.on('connection', (socket: AuthenticatedSocket) => {
+    const userConnections = connections.get(socket.userId) ?? new Set<AuthenticatedSocket>();
+    userConnections.add(socket);
+    connections.set(socket.userId, userConnections);
+
+    socket.on('message', (raw) => {
+      void (async () => {
+        try {
+          const input = incomingMessageSchema.parse(JSON.parse(raw.toString()));
+          await sendDirectMessage(socket.userId, input.to, input.content);
+        } catch (error) {
+          socket.send(JSON.stringify({
+            type: 'error',
+            message: error instanceof Error ? error.message : 'No se pudo enviar el mensaje'
+          }));
+        }
+      })();
+    });
+
+    socket.on('close', () => {
+      const active = connections.get(socket.userId);
+      active?.delete(socket);
+      if (active?.size === 0) connections.delete(socket.userId);
     });
   });
 
-  return io;
+  return {
+    async close() {
+      httpServer.off('upgrade', onUpgrade);
+      for (const clients of connections.values()) {
+        for (const client of clients) client.close(1001, 'Servidor cerrando');
+      }
+      await notifications.stop();
+      await new Promise<void>((resolve) => webSocketServer.close(() => resolve()));
+    }
+  };
 }
