@@ -7,15 +7,15 @@ describe('HTTP contract', () => {
     const response = await request(app).get('/does-not-exist');
 
     expect(response.status).toBe(404);
-    expect(response.body.error.code).toBe('ROUTE_NOT_FOUND');
+    expect(response.body).toEqual({ message: 'Ruta no encontrada' });
   });
 
   it('rejects invalid registration data before accessing the database', async () => {
     const response = await request(app)
-      .post('/api/auth/register')
+      .post('/auth/register')
       .send({ email: 'not-an-email' });
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body).toEqual({ message: 'Los datos enviados no son validos' });
   });
 });

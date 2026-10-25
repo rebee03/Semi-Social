@@ -15,27 +15,21 @@ const registerSchema = z.object({
   email: z.string().trim().email().max(320),
   dpi: z.string().trim().min(4).max(30),
   password: z.string().min(8).max(128),
-  repeatPassword: z.string().min(8).max(128),
-  profileImageKey: z.string().trim().max(500).optional()
-}).superRefine((value, context) => {
-  if (value.password !== value.repeatPassword) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['repeatPassword'],
-      message: 'Las contrasenas no coinciden'
-    });
-  }
+  profilePhotoKey: z.string().trim().max(500),
+  profilePhotoUrl: z.string().trim().url().max(1_000)
 });
 
 const loginSchema = z.object({
-  identifier: z.string().trim().min(1),
+  username: z.string().trim().min(1),
   password: z.string().min(1).max(128)
 });
 
 const verifySchema = z.object({
-  email: z.string().trim().email(),
+  username: z.string().trim().min(1),
   code: z.string().trim().regex(/^\d{6}$/)
 });
+
+const resendSchema = z.object({ username: z.string().trim().min(1) });
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -69,6 +63,7 @@ function publicUser(user: {
   full_name: string;
   dpi: string;
   profile_image_key: string | null;
+  profile_image_url?: string | null;
   email_verified: boolean;
   created_at?: Date;
 }) {
@@ -78,9 +73,7 @@ function publicUser(user: {
     email: user.email,
     fullName: user.full_name,
     dpi: user.dpi,
-    profileImageKey: user.profile_image_key,
-    emailVerified: user.email_verified,
-    createdAt: user.created_at
+    photoUrl: user.profile_image_url ?? null
   };
 }
 
@@ -103,9 +96,9 @@ router.post('/register', asyncHandler(async (request, response) => {
       created_at: Date;
     }>(
       `INSERT INTO users
-        (id, username, email, full_name, dpi, password_md5, profile_image_key)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, username, email, full_name, dpi, profile_image_key,
+        (id, username, email, full_name, dpi, password_md5, profile_image_key, profile_image_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, username, email, full_name, dpi, profile_image_key, profile_image_url,
                  email_verified, created_at`,
       [
         userId,
@@ -114,7 +107,8 @@ router.post('/register', asyncHandler(async (request, response) => {
         input.fullName.trim(),
         input.dpi.trim(),
         hashPassword(input.password),
-        input.profileImageKey ?? null
+        input.profilePhotoKey,
+        input.profilePhotoUrl
       ]
     );
 
@@ -128,29 +122,28 @@ router.post('/register', asyncHandler(async (request, response) => {
   });
 
   response.status(201).json({
-    user: publicUser(result),
-    verificationRequired: true,
-    ...(process.env.NODE_ENV !== 'production' ? { verificationCode } : {})
+    message: process.env.NODE_ENV !== 'production'
+      ? `Usuario registrado. Codigo local: ${verificationCode}`
+      : 'Usuario registrado. Revisa tu correo para verificar la cuenta.'
   });
 }));
 
-router.post('/verify-email', asyncHandler(async (request, response) => {
+router.post('/confirm', asyncHandler(async (request, response) => {
   const input = verifySchema.parse(request.body);
-  const email = normalizeEmail(input.email);
 
   const result = await withTransaction(async (client) => {
     const verification = await client.query<{ user_id: string }>(
       `SELECT ev.user_id
        FROM email_verifications ev
        INNER JOIN users u ON u.id = ev.user_id
-       WHERE LOWER(u.email) = $1
+       WHERE LOWER(u.username) = LOWER($1)
          AND ev.code = $2
          AND ev.consumed_at IS NULL
          AND ev.expires_at > NOW()
        ORDER BY ev.created_at DESC
        LIMIT 1
        FOR UPDATE OF ev`,
-      [email, input.code]
+      [input.username, input.code]
     );
 
     if (verification.rowCount === 0) {
@@ -168,23 +161,44 @@ router.post('/verify-email', asyncHandler(async (request, response) => {
       full_name: string;
       dpi: string;
       profile_image_key: string | null;
+      profile_image_url: string | null;
       email_verified: boolean;
     }>(
       `UPDATE users SET email_verified = TRUE, updated_at = NOW()
        WHERE id = $1
-       RETURNING id, username, email, full_name, dpi, profile_image_key, email_verified`,
+       RETURNING id, username, email, full_name, dpi, profile_image_key,
+                 profile_image_url, email_verified`,
       [verification.rows[0].user_id]
     );
 
     return updated.rows[0];
   });
 
-  response.json({ user: publicUser(result) });
+  response.json({ message: 'Correo verificado' });
+}));
+
+router.post('/resend-code', asyncHandler(async (request, response) => {
+  const { username } = resendSchema.parse(request.body);
+  const user = await query<{ id: string }>(
+    'SELECT id FROM users WHERE LOWER(username) = LOWER($1)',
+    [username]
+  );
+  if (user.rowCount === 0) {
+    throw new AppError(404, 'Usuario no encontrado', 'USER_NOT_FOUND');
+  }
+
+  const verificationCode = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  await query(
+    `INSERT INTO email_verifications (id, user_id, code, expires_at)
+     VALUES ($1, $2, $3, NOW() + INTERVAL '15 minutes')`,
+    [randomUUID(), user.rows[0].id, verificationCode]
+  );
+  response.json({ message: `Codigo reenviado. Codigo local: ${verificationCode}` });
 }));
 
 router.post('/login', asyncHandler(async (request, response) => {
   const input = loginSchema.parse(request.body);
-  const identifier = input.identifier.trim().toLowerCase();
+  const identifier = input.username.trim().toLowerCase();
   const result = await query<{
     id: string;
     username: string;
@@ -192,10 +206,11 @@ router.post('/login', asyncHandler(async (request, response) => {
     full_name: string;
     dpi: string;
     profile_image_key: string | null;
+    profile_image_url: string | null;
     password_md5: string;
     email_verified: boolean;
   }>(
-    `SELECT id, username, email, full_name, dpi, profile_image_key,
+    `SELECT id, username, email, full_name, dpi, profile_image_key, profile_image_url,
             password_md5, email_verified
      FROM users
      WHERE LOWER(email) = $1 OR LOWER(username) = $1
@@ -213,10 +228,16 @@ router.post('/login', asyncHandler(async (request, response) => {
 
   const user = result.rows[0];
   response.json({
-    accessToken: createAccessToken({ id: user.id, username: user.username, email: user.email }),
+    token: createAccessToken({ id: user.id, username: user.username, email: user.email }),
     user: publicUser(user)
   });
 }));
+
+router.post('/face-login', (_request, response) => {
+  response.status(501).json({
+    message: 'El login facial con Rekognition esta pendiente de los Integrantes 3 y 4'
+  });
+});
 
 router.get('/me', requireAuth, asyncHandler(async (request, response) => {
   const result = await query<{
@@ -226,10 +247,11 @@ router.get('/me', requireAuth, asyncHandler(async (request, response) => {
     full_name: string;
     dpi: string;
     profile_image_key: string | null;
+    profile_image_url: string | null;
     email_verified: boolean;
     created_at: Date;
   }>(
-    `SELECT id, username, email, full_name, dpi, profile_image_key,
+    `SELECT id, username, email, full_name, dpi, profile_image_key, profile_image_url,
             email_verified, created_at
      FROM users WHERE id = $1`,
     [request.authUser?.id]
@@ -239,7 +261,7 @@ router.get('/me', requireAuth, asyncHandler(async (request, response) => {
     throw new AppError(404, 'Usuario no encontrado', 'USER_NOT_FOUND');
   }
 
-  response.json({ user: publicUser(result.rows[0]) });
+  response.json(publicUser(result.rows[0]));
 }));
 
 export { router as authRouter };

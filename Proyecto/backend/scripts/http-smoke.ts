@@ -3,129 +3,115 @@ import request from 'supertest';
 import { app } from '../src/app';
 import { closePool, query } from '../src/database/pool';
 
-function assertStatus(actual: number, expected: number, action: string): void {
-  if (actual !== expected) {
-    throw new Error(`${action}: se esperaba ${expected} y se recibio ${actual}`);
-  }
+function expectStatus(actual: number, expected: number, action: string): void {
+  if (actual !== expected) throw new Error(`${action}: esperado ${expected}, recibido ${actual}`);
+}
+
+function localCode(message: string): string {
+  const code = message.match(/\d{6}/)?.[0];
+  if (!code) throw new Error('La autenticacion local no devolvio codigo de desarrollo');
+  return code;
+}
+
+async function registerAndLogin(username: string, email: string, dpi: string, password: string) {
+  const registration = await request(app).post('/auth/register').send({
+    username,
+    fullName: username,
+    email,
+    dpi,
+    password,
+    profilePhotoKey: `Fotos_Perfil/${username}.jpg`,
+    profilePhotoUrl: `https://example.com/${username}.jpg`
+  });
+  expectStatus(registration.status, 201, 'registro');
+  const confirmation = await request(app).post('/auth/confirm').send({
+    username,
+    code: localCode(registration.body.message)
+  });
+  expectStatus(confirmation.status, 200, 'confirmacion');
+  const login = await request(app).post('/auth/login').send({ username, password });
+  expectStatus(login.status, 200, 'login');
+  return login.body as { token: string; user: { id: string } };
 }
 
 async function httpSmoke(): Promise<void> {
   const suffix = randomUUID().slice(0, 8);
   const password = 'LocalSmokePassword!';
-  const firstEmail = `smoke-a-${suffix}@example.com`;
-  const secondEmail = `smoke-b-${suffix}@example.com`;
   const createdUserIds: string[] = [];
 
   try {
-    const firstRegistration = await request(app).post('/api/auth/register').send({
-      username: `smoke-a-${suffix}`,
-      fullName: 'Smoke A',
-      email: firstEmail,
-      dpi: `dpi-a-${suffix}`,
-      password,
-      repeatPassword: password
-    });
-    assertStatus(firstRegistration.status, 201, 'registro A');
-    createdUserIds.push(firstRegistration.body.user.id);
-
-    const secondRegistration = await request(app).post('/api/auth/register').send({
-      username: `smoke-b-${suffix}`,
-      fullName: 'Smoke B',
-      email: secondEmail,
-      dpi: `dpi-b-${suffix}`,
-      password,
-      repeatPassword: password
-    });
-    assertStatus(secondRegistration.status, 201, 'registro B');
-    createdUserIds.push(secondRegistration.body.user.id);
-
-    const firstVerification = await request(app).post('/api/auth/verify-email').send({
-      email: firstEmail,
-      code: firstRegistration.body.verificationCode
-    });
-    assertStatus(firstVerification.status, 200, 'verificacion A');
-
-    const secondVerification = await request(app).post('/api/auth/verify-email').send({
-      email: secondEmail,
-      code: secondRegistration.body.verificationCode
-    });
-    assertStatus(secondVerification.status, 200, 'verificacion B');
-
-    const firstLogin = await request(app).post('/api/auth/login').send({
-      identifier: firstEmail,
+    const first = await registerAndLogin(
+      `smoke-a-${suffix}`,
+      `smoke-a-${suffix}@example.com`,
+      `dpi-a-${suffix}`,
       password
-    });
-    assertStatus(firstLogin.status, 200, 'login A');
-    const firstToken = firstLogin.body.accessToken;
-
-    const secondLogin = await request(app).post('/api/auth/login').send({
-      identifier: secondEmail,
+    );
+    const second = await registerAndLogin(
+      `smoke-b-${suffix}`,
+      `smoke-b-${suffix}@example.com`,
+      `dpi-b-${suffix}`,
       password
-    });
-    assertStatus(secondLogin.status, 200, 'login B');
-    const secondToken = secondLogin.body.accessToken;
+    );
+    createdUserIds.push(first.user.id, second.user.id);
 
-    const friendshipRequest = await request(app)
-      .post(`/api/friendships/${createdUserIds[1]}`)
-      .set('Authorization', `Bearer ${firstToken}`);
-    assertStatus(friendshipRequest.status, 201, 'solicitud de amistad');
+    const users = await request(app)
+      .get('/users?scope=non-friends')
+      .set('Authorization', `Bearer ${first.token}`);
+    expectStatus(users.status, 200, 'usuarios');
+    if ('email' in users.body[0] || 'dpi' in users.body[0]) {
+      throw new Error('El listado publico expuso datos privados');
+    }
 
+    const friendship = await request(app)
+      .post('/friends/requests')
+      .set('Authorization', `Bearer ${first.token}`)
+      .send({ toUserId: second.user.id });
+    expectStatus(friendship.status, 201, 'solicitud');
     const accepted = await request(app)
-      .post(`/api/friendships/requests/${friendshipRequest.body.request.id}/accept`)
-      .set('Authorization', `Bearer ${secondToken}`);
-    assertStatus(accepted.status, 200, 'aceptar amistad');
+      .put(`/friends/requests/${friendship.body.id}`)
+      .set('Authorization', `Bearer ${second.token}`)
+      .send({ action: 'accept' });
+    expectStatus(accepted.status, 200, 'aceptacion');
 
-    const post = await request(app)
-      .post('/api/posts')
-      .set('Authorization', `Bearer ${firstToken}`)
-      .send({
-        imageKey: `post/${suffix}/sample.jpg`,
-        description: 'Publicacion de prueba local',
-        tags: ['campus', 'prueba']
-      });
-    assertStatus(post.status, 201, 'crear publicacion');
-
+    const postId = randomUUID();
+    await query(
+      `INSERT INTO posts (id, author_id, image_key, image_url, description)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [postId, first.user.id, `Fotos_Publicadas/${suffix}.jpg`, `https://example.com/${suffix}.jpg`, 'Prueba']
+    );
     const feed = await request(app)
-      .get('/api/posts')
-      .set('Authorization', `Bearer ${secondToken}`);
-    assertStatus(feed.status, 200, 'consultar feed');
+      .get('/posts')
+      .set('Authorization', `Bearer ${second.token}`);
+    expectStatus(feed.status, 200, 'feed');
+    if (!Array.isArray(feed.body) || feed.body[0]?.id !== postId) throw new Error('Feed incompatible');
 
     const comment = await request(app)
-      .post(`/api/posts/${post.body.post.id}/comments`)
-      .set('Authorization', `Bearer ${secondToken}`)
-      .send({ body: 'Comentario de prueba' });
-    assertStatus(comment.status, 201, 'crear comentario');
-
-    const conversation = await request(app)
-      .post(`/api/chat/conversations/${createdUserIds[1]}`)
-      .set('Authorization', `Bearer ${firstToken}`);
-    assertStatus(conversation.status, 201, 'crear conversacion');
+      .post(`/posts/${postId}/comments`)
+      .set('Authorization', `Bearer ${second.token}`)
+      .send({ content: 'Comentario de contrato' });
+    expectStatus(comment.status, 201, 'comentario');
+    if (comment.body.content !== 'Comentario de contrato') throw new Error('Comentario incompatible');
 
     const message = await request(app)
-      .post(`/api/chat/conversations/${conversation.body.conversation.id}/messages`)
-      .set('Authorization', `Bearer ${firstToken}`)
-      .send({ body: 'Mensaje de prueba en tiempo real' });
-    assertStatus(message.status, 201, 'crear mensaje');
-
+      .post(`/chat/${second.user.id}/messages`)
+      .set('Authorization', `Bearer ${first.token}`)
+      .send({ content: 'Mensaje REST' });
+    expectStatus(message.status, 201, 'mensaje');
     const history = await request(app)
-      .get(`/api/chat/conversations/${conversation.body.conversation.id}/messages`)
-      .set('Authorization', `Bearer ${secondToken}`);
-    assertStatus(history.status, 200, 'consultar historial');
+      .get(`/chat/${first.user.id}/messages`)
+      .set('Authorization', `Bearer ${second.token}`);
+    expectStatus(history.status, 200, 'historial');
+    if (!Array.isArray(history.body) || history.body[0]?.content !== 'Mensaje REST') {
+      throw new Error('Historial incompatible');
+    }
 
-    const translation = await request(app)
-      .post('/api/integrations/translate')
-      .set('Authorization', `Bearer ${firstToken}`)
-      .send({ text: 'hola', targetLanguage: 'en' });
-    assertStatus(translation.status, 200, 'traducir texto');
+    const pendingTranslate = await request(app)
+      .post('/translate')
+      .set('Authorization', `Bearer ${first.token}`)
+      .send({ text: 'hola', sourceLanguage: 'auto', targetLanguage: 'en' });
+    expectStatus(pendingTranslate.status, 501, 'integracion pendiente');
 
-    console.log(JSON.stringify({ status: 'ok', flows: [
-      'auth',
-      'friendships',
-      'posts',
-      'comments',
-      'chat',
-      'translation'
-    ] }));
+    console.log(JSON.stringify({ status: 'ok', contract: ['users', 'friends', 'posts', 'comments', 'chat'] }));
   } finally {
     if (createdUserIds.length > 0) {
       await query('DELETE FROM users WHERE id = ANY($1::uuid[])', [createdUserIds]);

@@ -10,6 +10,9 @@ const envSchema = z.object({
   HOST: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().positive().default(3000),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  ENABLE_LOCAL_AUTH: booleanFromEnv.default(true),
+  AUTH_TOKEN_PROVIDER: z.enum(['local-jwt', 'cognito']).default('local-jwt'),
+  IDENTITY_PROFILE_PROVIDER: z.enum(['local-rds', 'cognito']).default('local-rds'),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET debe tener al menos 16 caracteres'),
   JWT_EXPIRES_IN: z.string().default('2h'),
   DB_HOST: z.string().min(1),
@@ -31,3 +34,11 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+if (env.NODE_ENV === 'production' && env.AUTH_TOKEN_PROVIDER === 'local-jwt') {
+  throw new Error('AUTH_TOKEN_PROVIDER=local-jwt no esta permitido en produccion');
+}
+
+if (env.NODE_ENV === 'production' && env.IDENTITY_PROFILE_PROVIDER === 'local-rds') {
+  throw new Error('IDENTITY_PROFILE_PROVIDER=local-rds no esta permitido en produccion');
+}

@@ -1,4 +1,3 @@
-import path from 'node:path';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -9,7 +8,6 @@ import { authRouter } from './modules/auth/auth.routes';
 import { chatRouter } from './modules/chat/chat.routes';
 import { friendshipsRouter } from './modules/friendships/friendships.routes';
 import { integrationsRouter } from './modules/integrations/integrations.routes';
-import { mediaRouter } from './modules/integrations/media.routes';
 import { postsRouter } from './modules/posts/posts.routes';
 import { usersRouter } from './modules/users/users.routes';
 
@@ -18,12 +16,14 @@ export const app = express();
 app.disable('x-powered-by');
 app.use(helmet());
 app.use(cors({
-  origin: env.CORS_ORIGIN === '*' ? true : env.CORS_ORIGIN,
-  credentials: true
+  origin: env.CORS_ORIGIN === '*'
+    ? true
+    : env.CORS_ORIGIN.split(',').map((origin) => origin.trim()),
+  methods: ['GET', 'POST', 'PUT', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
 }));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
-app.use('/media', express.static(path.join(__dirname, '../uploads')));
 
 app.get('/health', async (_request, response) => {
   try {
@@ -45,17 +45,18 @@ app.get('/health', async (_request, response) => {
   }
 });
 
-app.use('/api/auth', authRouter);
-app.use('/api/users', usersRouter);
-app.use('/api/friendships', friendshipsRouter);
-app.use('/api/posts', postsRouter);
-app.use('/api/chat', chatRouter);
-app.use('/api/integrations', integrationsRouter);
-app.use('/api/media', mediaRouter);
+if (env.ENABLE_LOCAL_AUTH && env.NODE_ENV !== 'production') {
+  app.use('/auth', authRouter);
+}
+app.use('/users', usersRouter);
+app.use('/friends', friendshipsRouter);
+app.use('/posts', postsRouter);
+app.use('/chat', chatRouter);
+app.use('/', integrationsRouter);
 
 app.use((_request, response) => {
   response.status(404).json({
-    error: { code: 'ROUTE_NOT_FOUND', message: 'Ruta no encontrada' }
+    message: 'Ruta no encontrada'
   });
 });
 

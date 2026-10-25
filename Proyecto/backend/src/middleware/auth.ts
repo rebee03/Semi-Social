@@ -1,7 +1,9 @@
 import type { NextFunction, Request, Response } from 'express';
+import { bearerToken, getTokenVerifier } from '../auth/token-verifier';
 import { query } from '../database/pool';
 import { AppError } from '../utils/http';
-import { verifyAccessToken } from '../utils/jwt';
+
+const tokenVerifier = getTokenVerifier();
 
 export async function requireAuth(
   request: Request,
@@ -9,13 +11,7 @@ export async function requireAuth(
   next: NextFunction
 ): Promise<void> {
   try {
-    const header = request.header('authorization');
-
-    if (!header?.startsWith('Bearer ')) {
-      throw new AppError(401, 'Se requiere un token Bearer', 'AUTH_REQUIRED');
-    }
-
-    const tokenUser = verifyAccessToken(header.slice('Bearer '.length));
+    const tokenUser = await tokenVerifier.verify(bearerToken(request.header('authorization')));
     const result = await query<{ id: string; username: string; email: string }>(
       'SELECT id, username, email FROM users WHERE id = $1',
       [tokenUser.id]
