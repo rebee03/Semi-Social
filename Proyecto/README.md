@@ -1,38 +1,31 @@
 # Semi-Social
 
-## Alcance actual
+## Alcance del integrante 2
 
-Esta carpeta contiene el trabajo del integrante 2: backend y comunicacion en
-tiempo real. La prioridad actual es tener una version local verificable antes de
-crear la imagen Docker o desplegar en EC2.
+Este backend implementa el perfil persistido en RDS, publicaciones, comentarios,
+usuarios, amistades y chat en tiempo real. Sus rutas y objetos siguen
+`frontend/CONTRATO_API.md` y `frontend/src/api/real.js`.
 
-Tecnologias elegidas:
+Tecnologias:
 
-- Node.js 22 y TypeScript.
-- Express para la API REST.
-- PostgreSQL para persistencia.
-- Socket.IO para chat en tiempo real.
-- JWT para autenticacion local.
-- MD5 para el valor local solicitado por la rubrica.
+- Node.js 22, TypeScript y Express 5.
+- PostgreSQL/RDS.
+- WebSocket nativo mediante `ws`.
+- PostgreSQL `LISTEN/NOTIFY` para comunicar las dos instancias EC2.
+- JWT local solo para desarrollo mientras el Integrante 4 conecta Cognito.
 
 ## Inicio local
-
-Requisitos:
-
-- Node.js 22 o superior.
-- Acceso de red a PostgreSQL/RDS.
-- Un usuario de base de datos con permisos para crear tablas en el esquema
-  configurado.
 
 Desde `Proyecto/backend`:
 
 ```bash
 npm install
 cp .env.example .env
-# Editar .env sin subirlo al repositorio
+# Configurar .env sin versionarlo
 npm run db:check
 npm run db:migrate
 npm run lint
+npm run build
 npm test
 npm run smoke
 npm run smoke:http
@@ -40,120 +33,117 @@ npm run smoke:socket
 npm run dev
 ```
 
-La API queda disponible en `http://127.0.0.1:3000` y el endpoint de salud es
-`GET /health`.
+El backend escucha por defecto en `http://127.0.0.1:3000`. La comprobacion de
+salud se encuentra en `GET /health`.
 
-## RDS de pruebas
+## Contrato REST
 
-La conexion usada durante esta etapa fue PostgreSQL en el puerto `5432`. El
-usuario de pruebas no tiene permiso para crear schemas, pero si tiene permiso
-para crear tablas en `public`. Por eso el archivo local `.env` usa:
+Las rutas del integrante 2 son:
 
-```env
-DB_SCHEMA=public
+- `GET /users/me`
+- `PUT /users/me`
+- `GET /users?scope=non-friends`
+- `GET /friends`
+- `GET /friends/requests`
+- `POST /friends/requests`
+- `PUT /friends/requests/:requestId`
+- `GET /posts`
+- `POST /posts`
+- `POST /posts/:postId/comments`
+- `GET /chat/:friendId/messages`
+- `POST /chat/:friendId/messages`
+
+Las rutas protegidas reciben `Authorization: Bearer <token>`. Todos los errores
+REST usan el formato:
+
+```json
+{ "message": "Descripcion del error" }
 ```
 
-La migracion reemplaza el schema configurado de forma segura. Para una RDS nueva
-se recomienda crear un schema dedicado llamado `semi_social_i2` y otorgarle
-permisos al usuario de la aplicacion. Si el usuario no puede crear schemas, se
-puede usar `public` unicamente cuando la base este dedicada al proyecto.
+Los usuarios públicos contienen solamente `id`, `fullName`, `username` y
+`photoUrl`. Correo, DPI y credenciales solo aparecen en el perfil propio.
 
-Las credenciales reales viven solo en `backend/.env`, que esta ignorado por Git.
-No deben escribirse en el README, commits, capturas ni mensajes.
+## WebSocket
 
-## Flujo local
-
-1. `POST /api/auth/register` registra nombre, correo, DPI y contraseña.
-2. `POST /api/auth/verify-email` confirma el codigo local de seis digitos.
-3. `POST /api/auth/login` devuelve un JWT.
-4. El JWT se envia como `Authorization: Bearer <token>`.
-5. Usuarios, solicitudes de amistad, publicaciones y comentarios se validan en
-   PostgreSQL.
-6. Solo el propio usuario y sus amigos pueden consultar el feed, comentar o
-   abrir conversaciones.
-7. Socket.IO autentica el mismo JWT y persiste cada mensaje antes de emitirlo.
-
-## Rutas principales
-
-- `POST /api/auth/register`
-- `POST /api/auth/verify-email`
-- `POST /api/auth/login`
-- `GET /api/auth/me`
-- `GET /api/users`
-- `GET /api/users/me`
-- `PATCH /api/users/me`
-- `GET /api/friendships/friends`
-- `GET /api/friendships/requests`
-- `POST /api/friendships/:userId`
-- `POST /api/friendships/requests/:requestId/accept`
-- `POST /api/friendships/requests/:requestId/reject`
-- `DELETE /api/friendships/requests/:requestId`
-- `GET /api/posts`
-- `GET /api/posts/tags?search=camp`
-- `POST /api/posts`
-- `GET /api/posts/:postId`
-- `GET /api/posts/:postId/comments`
-- `POST /api/posts/:postId/comments`
-- `POST /api/media/upload` con multipart y campo `file`
-- `GET /api/chat/conversations`
-- `POST /api/chat/conversations/:friendId`
-- `GET /api/chat/conversations/:conversationId/messages`
-- `POST /api/chat/conversations/:conversationId/messages`
-- `PATCH /api/chat/conversations/:conversationId/read`
-- `POST /api/integrations/translate`
-- `POST /api/integrations/faculty-bot`
-
-## Socket.IO
-
-El cliente conecta enviando el token en `auth.token`:
-
-```ts
-const socket = io('http://127.0.0.1:3000', {
-  auth: { token }
-});
-```
-
-Eventos disponibles:
-
-- `chat:join` con `{ conversationId }`.
-- `chat:history` con `{ conversationId }`.
-- `chat:send` con `{ conversationId, body }`.
-- `chat:message` emitido cuando se persiste un mensaje.
-- `chat:read` con `{ conversationId }`.
-
-## Contraseñas y Cognito
-
-La rubrica indica MD5 para el almacenamiento de contraseñas. Por ese motivo, la
-version local guarda solamente el digest MD5 en `users.password_md5`; nunca
-guarda la contraseña original ni la devuelve en una respuesta.
-
-En la etapa AWS, Cognito sera la autoridad para registro, login y verificacion de
-correo. Cognito no permite recuperar su contraseña ni su hash. El campo MD5 de
-RDS se mantendra solo para cumplir el criterio academico hasta que el auxiliar
-confirme otra instruccion.
-
-## Adaptadores locales y siguiente etapa
-
-Los servicios que dependen de AWS tienen contratos locales para poder probar la
-API sin bloquear el desarrollo:
-
-- Archivos: `backend/uploads` y `GET /media/...` en lugar de S3.
-- Etiquetas: etiquetas enviadas al crear la publicacion en lugar de Rekognition.
-- Traduccion: respuesta local marcada con el idioma solicitado en lugar de
-  Amazon Translate.
-- Bot: respuestas estaticas sobre la Facultad en lugar de Amazon Lex.
-
-La siguiente etapa reemplazara estos adaptadores por Cognito, API Gateway,
-Lambda, S3, Rekognition, Translate y Lex. Luego se preparara Docker y las dos
-EC2 clonadas ejecutaran este mismo backend detras del ALB.
-
-## Git local
-
-Rama de trabajo:
+La conexion nativa usa exactamente:
 
 ```text
-feature/i2-backend-realtime
+ws://127.0.0.1:3000/ws?token=<token>
 ```
 
-El trabajo se mantiene local. No se hizo `push`, y las modificaciones que
-existian fuera de `Proyecto` no fueron alteradas.
+Mensaje del cliente:
+
+```json
+{ "type": "message", "to": "uuid-amigo", "content": "Hola" }
+```
+
+Mensaje del servidor al remitente y al destinatario:
+
+```json
+{
+  "type": "message",
+  "message": {
+    "id": "uuid",
+    "from": "uuid-remitente",
+    "to": "uuid-destinatario",
+    "content": "Hola",
+    "createdAt": "2026-10-25T07:30:00.000Z"
+  }
+}
+```
+
+El servidor valida el token durante el upgrade y comprueba la amistad antes de
+guardar. Primero inserta el mensaje en RDS y luego ejecuta `pg_notify` dentro de
+la misma transaccion. Cada instancia mantiene un `LISTEN semi_social_chat` y
+entrega la notificacion solo a sus conexiones locales. Esto permite que amigos
+conectados a EC2 distintas reciban el mismo evento sin agregar otro servicio AWS.
+
+## Autenticacion e identidad
+
+`TokenVerifier` desacopla los controladores del proveedor de identidad:
+
+- `AUTH_TOKEN_PROVIDER=local-jwt` valida JWT propios durante desarrollo.
+- `AUTH_TOKEN_PROVIDER=cognito` rechaza las solicitudes hasta que el Integrante
+  4 conecte un verificador real de Cognito.
+- El servidor impide usar `local-jwt` en produccion.
+
+Las rutas `/auth/*` heredadas solo se montan en desarrollo cuando
+`ENABLE_LOCAL_AUTH=true`. Son soporte para pruebas locales, no una segunda
+implementacion de Cognito.
+
+La actualizacion de perfil usa `IdentityProfileGateway`:
+
+- `local-rds` valida la contraseña MD5 exigida por la rubrica durante desarrollo.
+- `cognito` responde explicitamente que la sincronizacion del Integrante 4 esta
+  pendiente.
+- `local-rds` no se permite en produccion.
+
+## Dependencias de otros integrantes
+
+- Integrante 1: infraestructura EC2, ALB, grupos de seguridad y configuracion
+  final de RDS.
+- Integrante 3: API Gateway/Lambda/S3, Rekognition, Translate y Lex.
+- Integrante 4: Cognito, verificacion de su token y sincronizacion de perfil.
+
+`POST /posts` usa una interfaz `ImageLabelGateway`. Mientras Rekognition no este
+conectado responde `503` en vez de inventar etiquetas. `/translate` y
+`/bot/message` responden `501` con un mensaje explicito hasta recibir las
+integraciones del Integrante 3. La carga de archivos no se duplica en este
+backend; el frontend la dirige al API Gateway acordado.
+
+## RDS
+
+La migracion inicial crea las tablas sociales. La migracion
+`002_profile_image_url.sql` agrega la URL pública o prefirmada del perfil que
+exige el contrato.
+
+La RDS de pruebas usa PostgreSQL `5432`. El usuario entregado no puede crear
+schemas, por lo que el `.env` local utiliza `DB_SCHEMA=public`. En la RDS final se
+recomienda otorgar al usuario de la aplicacion un schema dedicado.
+
+Las credenciales viven solo en `backend/.env`, ignorado por Git.
+
+## Git
+
+El trabajo se mantiene en `feature/i2-backend-realtime`. No se realiza `push` ni
+merge hacia `develop` automáticamente.
