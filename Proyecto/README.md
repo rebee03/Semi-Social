@@ -147,3 +147,47 @@ Las credenciales viven solo en `backend/.env`, ignorado por Git.
 
 El trabajo se mantiene en `feature/i2-backend-realtime`. No se realiza `push` ni
 merge hacia `develop` automáticamente.
+
+# Integrante 4
+
+Reporte de Avances y Requerimientos - Integrante 4 (Seguridad e Identidad)
+Este documento resume las configuraciones en AWS y las modificaciones en el código del backend que ya he completado para cubrir la autenticación, biometría y seguridad del proyecto. También detallo los recursos que necesito de cada uno para poder integrar y probar todo el flujo.
+
+## 1. Lo que ya se completó (AWS y Código)
+
+Gestión de IAM: Ya están creados los usuarios IAM para cada rol del proyecto con las políticas de AWS estrictamente necesarias según el principio de menor privilegio requerido en la rúbrica.
+
+Amazon Cognito: Se creó el User Pool y el App Client (sin secreto). Ya está configurado para exigir correo, nombre y DPI, y para enviar los correos de verificación automáticamente.
+
+Middleware de Seguridad: Se reemplazó el validador de JWT local por la librería oficial de AWS (aws-jwt-verify) en el archivo token-verifier.ts. Ahora el backend exige tokens reales de Cognito.
+
+Rutas de Autenticación (auth.routes.ts):
+
+/register: Ahora registra al usuario en Cognito y guarda el reflejo (con la contraseña encriptada en MD5) en nuestra base de datos relacional.
+
+/confirm y /resend-code: Enlazados con AWS Cognito.
+
+/login: Ya valida credenciales contra AWS utilizando el flujo USER_PASSWORD_AUTH.
+
+/face-login: Se programó la integración con el SDK de Amazon Rekognition (CompareFacesCommand) para validar la foto de la webcam contra la de S3.
+
+Edición de Perfil (users.routes.ts): Se modificó la ruta PUT /me para que valide la contraseña actual antes de permitir cambios, sincronizando el nuevo Nombre y DPI hacia Cognito y luego a RDS.
+
+## 2. Lo que necesito del equipo para continuar
+
+Para poder levantar mi entorno local, probar el código que acabo de inyectar y finalizar la integración, necesito lo siguiente de cada uno:
+
+Para el Integrante 2 (Backend)
+Credenciales de la BD temporal: Por favor, compárteme los valores exactos de DB_HOST, DB_USER, DB_PASSWORD y DB_NAME de la base de datos que estás usando para pruebas. Sin esto, no puedo correr npm run db:migrate ni probar mis rutas de registro/login.
+
+Revisión de Código: Modifiqué los archivos auth.routes.ts, users.routes.ts y token-verifier.ts para conectar el SDK de AWS. Te enviaré mi rama (o el código) para que lo unas a develop.
+
+Para el Integrante 1 (DevOps / Infraestructura)
+Nombre del Bucket S3: Cuando crees el bucket para las imágenes, confírmame el nombre exacto (ej. semi1proyecto-g#). Lo necesito para la ruta de login facial, ya que Rekognition buscará allí la foto de perfil del usuario.
+
+Base de Datos Oficial: Cuando Amazon RDS esté configurado y accesible desde las EC2, por favor comparte las credenciales definitivas para actualizar el .env.
+
+Para el Integrante 5 (Frontend)
+WebcamCapture: Avísame cuando el componente para tomar la foto desde la página web esté listo y enviando el string en base64 al endpoint /face-login. Eso me permitirá probar la IA de biometría de principio a fin.
+
+Documentación: Te enviaré el texto en Markdown de la sección de "Seguridad y Accesos (IAM)" para que lo incluyas en el README.md final.
