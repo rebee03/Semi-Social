@@ -56,7 +56,10 @@ export async function registerChatGateway(httpServer: HttpServer): Promise<{
         }
 
         const tokenUser = await verifier.verify(token);
-        const user = await query<{ id: string }>('SELECT id FROM users WHERE id = $1', [tokenUser.id]);
+        const user = await query<{ id: string }>(
+          `SELECT id FROM users WHERE id::text = $1 OR cognito_sub = $1 LIMIT 1`,
+          [tokenUser.id]
+        );
         if (user.rowCount === 0) {
           rejectUpgrade(socket);
           return;
@@ -64,7 +67,7 @@ export async function registerChatGateway(httpServer: HttpServer): Promise<{
 
         webSocketServer.handleUpgrade(request, socket, head, (client) => {
           const authenticated = client as AuthenticatedSocket;
-          authenticated.userId = tokenUser.id;
+          authenticated.userId = user.rows[0].id;
           webSocketServer.emit('connection', authenticated, request);
         });
       } catch {

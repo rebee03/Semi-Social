@@ -45,7 +45,7 @@ app.get('/health', async (_request, response) => {
   }
 });
 
-if (env.ENABLE_LOCAL_AUTH && env.NODE_ENV !== 'production') {
+if (env.AUTH_TOKEN_PROVIDER === 'cognito' || env.ENABLE_LOCAL_AUTH) {
   app.use('/auth', authRouter);
 }
 app.use('/users', usersRouter);
