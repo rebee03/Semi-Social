@@ -3,16 +3,15 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTransaction } from '../../database/pool';
 import { requireAuth } from '../../middleware/auth';
-import { getImageLabelGateway } from '../integrations/image-label.gateway';
 import { AppError, asyncHandler, requireParam } from '../../utils/http';
 
 const router = Router();
-const imageLabels = getImageLabelGateway();
 
 const createPostSchema = z.object({
   imageKey: z.string().trim().min(1).max(500),
   imageUrl: z.string().trim().url().max(1_000),
-  description: z.string().trim().max(10_000).default('')
+  description: z.string().trim().max(10_000).default(''),
+  labels: z.array(z.string().trim().min(1).max(100)).max(10).default([])
 });
 
 const commentSchema = z.object({
@@ -146,7 +145,7 @@ router.get('/', requireAuth, asyncHandler(async (request, response) => {
 router.post('/', requireAuth, asyncHandler(async (request, response) => {
   const input = createPostSchema.parse(request.body);
   const authorId = request.authUser?.id as string;
-  const labels = [...new Set((await imageLabels.detectLabels(input.imageKey))
+  const labels = [...new Set(input.labels
     .map((label) => label.trim())
     .filter(Boolean))];
 

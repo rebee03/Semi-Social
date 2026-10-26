@@ -34,7 +34,7 @@ IDENTITY_PROFILE_PROVIDER=cognito
 AWS_REGION=us-east-1
 COGNITO_USER_POOL_ID=us-east-1_xxxxx
 COGNITO_CLIENT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxx
-PROFILE_IMAGE_BUCKET=semi1proyecto-g12
+PROFILE_IMAGE_BUCKET=semi1proyecto-g12-2s2026
 ```
 
 El App Client debe cumplir lo siguiente:
@@ -48,7 +48,7 @@ El App Client debe cumplir lo siguiente:
 - Política de contraseña comunicada al frontend. La validación local acepta 8 a 128
   caracteres, pero Cognito puede imponer reglas adicionales.
 
-La instancia EC2 debe usar un IAM Role con permisos
+Cada instancia EC2 debe tener asociado el Instance Profile `Policy-EC2-CognitoAdmin`, con permisos
 `cognito-idp:AdminUpdateUserAttributes` y `cognito-idp:AdminDeleteUser` sobre el User Pool.
 No se deben guardar claves de un usuario administrador en `.env`; el SDK usa
 automáticamente las credenciales del rol.
@@ -85,10 +85,26 @@ solamente `IdToken` de Cognito.
 
 `POST /bot/message` no exige token porque el frontend muestra el chatbot antes del login.
 
+## Etiquetas de publicaciones
+
+La carga de imágenes y `DetectLabels` se ejecutan en API Gateway y Lambda, no en la EC2.
+La Lambda devuelve `{ key, url, labels }` y el frontend debe crear la publicación con:
+
+```json
+{
+  "imageKey": "Fotos_Publicadas/imagen.jpg",
+  "imageUrl": "https://bucket.s3.amazonaws.com/Fotos_Publicadas/imagen.jpg",
+  "description": "Descripción opcional",
+  "labels": ["Person", "Outdoors"]
+}
+```
+
+`POST /posts` acepta hasta 10 etiquetas de 100 caracteres, elimina duplicados y las guarda
+en `tags` y `post_tags`. Si `labels` no se envía, utiliza un arreglo vacío.
+
 ## Usuario de prueba
 
-Mientras no exista el endpoint de carga de imágenes, se puede crear un usuario confirmado
-en Cognito y RDS con una imagen pública ya existente:
+Se puede crear un usuario confirmado en Cognito y RDS con una imagen pública ya existente:
 
 ```bash
 TEST_USER_USERNAME=demo \
@@ -115,3 +131,30 @@ psql "$DATABASE_URL" -f database/schema.sql
 
 Para una base existente use `npm run db:migrate`. El esquema predeterminado es
 `semi_social_i2` y puede cambiarse con `DB_SCHEMA` al usar el migrador.
+
+## Imagen de contenedor con Podman
+
+Construya desde `backend/` y publique una etiqueta inmutable o asociada al commit:
+
+```bash
+podman login docker.io
+podman build --platform linux/amd64 -t docker.io/USUARIO/semi-social-backend:VERSION .
+podman push docker.io/USUARIO/semi-social-backend:VERSION
+```
+
+El archivo `.env` no se incluye en la imagen. En cada EC2 debe existir un archivo privado
+con `NODE_ENV=production`, `HOST=0.0.0.0`, Cognito y RDS. El target group actual utiliza
+el puerto 80, por lo que el contenedor se ejecuta con:
+
+```bash
+sudo podman pull docker.io/USUARIO/semi-social-backend:VERSION
+sudo podman run -d \
+  --name semi-social-backend \
+  --restart=unless-stopped \
+  --env-file /opt/semi-social/backend.env \
+  -p 80:3000 \
+  docker.io/USUARIO/semi-social-backend:VERSION
+```
+
+Use exactamente la misma etiqueta en las dos EC2. Las migraciones se ejecutan una sola vez
+antes del despliegue y no forman parte del arranque del contenedor.
