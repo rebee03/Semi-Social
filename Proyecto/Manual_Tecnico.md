@@ -406,7 +406,7 @@ DB_SSL_REJECT_UNAUTHORIZED=false
 DB_POOL_MAX=10
 ```
 
-5. Compilar el código TypeScript y levantar el proceso con PM2:
+5. Alternativa de ejecución sin contenedor: compilar el código TypeScript y levantar el proceso con PM2:
 
 ```bash
 npm install
@@ -415,6 +415,26 @@ pm2 start dist/server.js --name "semi-social-api"
 pm2 save
 pm2 startup
 ```
+
+#### 6.2.1. Despliegue implementado mediante Docker
+
+Para el despliegue final se utiliza la misma imagen pública `matt5040/semi-social-backend:v1.0.0` en las dos instancias EC2. La imagen se construye desde `Proyecto/backend/Dockerfile`, no incorpora el archivo `.env` y expone el puerto interno `3000`.
+
+Cada instancia mantiene su archivo privado `/home/ubuntu/backend.env` con la conexión a RDS, Cognito y Rekognition. Las variables `NODE_ENV=production`, `HOST=0.0.0.0`, `REKOGNITION_REGION=us-east-2` y `PROFILE_IMAGE_BUCKET=semi1proyecto-g12-2s2026` son obligatorias. El mismo `JWT_SECRET` se configura en ambas instancias para que un token facial emitido por una sea válido en la otra.
+
+```bash
+sudo docker pull docker.io/matt5040/semi-social-backend:v1.0.0
+sudo docker run -d \
+  --name semi-social-backend \
+  --restart unless-stopped \
+  --env-file /home/ubuntu/backend.env \
+  -p 80:3000 \
+  docker.io/matt5040/semi-social-backend:v1.0.0
+```
+
+El contenedor responde en `GET /health` y valida también la conexión a RDS. Ambas EC2 se registraron en el Target Group `TG-SemiSocial-G2` del ALB, que recibe tráfico HTTP en el puerto `80` y utiliza la sonda `GET /health`.
+
+El Instance Profile `Policy-EC2-CognitoAdmin` concede las operaciones administrativas de Cognito, `rekognition:CompareFaces` y lectura de `Fotos_Perfil/*` en S3; por ello no se almacenan access keys dentro de la imagen ni en el archivo de entorno.
 
 ### 6.3. Configuración del Application Load Balancer (ALB)
 
@@ -460,6 +480,16 @@ aws s3 sync dist/ s3://proyecto-web-g12 --delete
 5. URL pública del sitio: `http://proyecto-web-g12.s3-website.us-east-2.amazonaws.com`
 
 > **Nota sobre los nombres de los buckets:** Amazon S3 no permite mayúsculas en los nombres de bucket y los nombres deben ser únicos a nivel global. Por ello se utilizaron `proyecto-web-g12` (sitio web) y `semi1proyecto-g12-2s2026` (imágenes) en lugar de los nombres sugeridos en el enunciado.
+
+#### 6.4.1. Integraciones directas mediante API Gateway
+
+El frontend consume las integraciones de IA directamente, sin pasar por las EC2. La carga de imágenes devuelve la URL pública y las etiquetas de Rekognition; el frontend envía dichas etiquetas en `POST /posts` y el backend las persiste en RDS. Translate y Lex también se invocan desde el navegador mediante sus API Gateway públicos.
+
+```text
+Carga y etiquetas: https://f65j9xa4s5.execute-api.us-east-2.amazonaws.com/default/procesar-imagenes-s3
+Translate:          https://egkqytnrkg.execute-api.us-east-2.amazonaws.com/default/traducir-publicacion
+Chatbot Lex:        https://g4u2nnzig8.execute-api.us-east-1.amazonaws.com/default/conectar-bot-lex
+```
 
 ### 6.5. Limitación conocida: HTTP y acceso a la cámara
 
