@@ -13,8 +13,8 @@
 
 |     Carné     | Nombre Completo               | Rol en el Proyecto                                                                             |
 | :-----------: | :---------------------------- | :--------------------------------------------------------------------------------------------- |
-| **201902234** | Mathus Joaquin Tumax Sales    | **Integrante 1:** DevOps / Infraestructura Cloud (EC2, ALB, VPC, RDS)                          |
-| **202109705** | Juan Pablo Samayoa Ruiz       | **Integrante 2:** Backend Core & WebSockets (Node.js/Express, RDS, Chat Realtime)              |
+| **202109705** | Juan Pablo Samayoa Ruiz | **Integrante 1:** DevOps / Infraestructura Cloud (EC2, ALB, VPC, RDS)                          |
+| **201902234** |  Mathus Joaquin Tumax Sales | **Integrante 2:** Backend Core & WebSockets (Node.js/Express, RDS, Chat Realtime)              |
 | **202112109** | Carlos David de León Barrios  | **Integrante 3:** Serverless & Servicios IA (Lambda, API Gateway, Rekognition, Translate, Lex) |
 | **202200341** | Rebeca Ayline Torres Del Cid  | **Integrante 4:** Seguridad e Identidad (IAM, Cognito, Biometría Facial, JWT/Tokens)           |
 | **202201432** | Jacklyn Akasha Cifuentes Ruiz | **Integrante 5:** Frontend & Experiencia de Usuario (React, Vite, Consumo API, WebRTC/Webcam)  |
