@@ -1,16 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import CreatePost from '../components/CreatePost';
 import PostCard from '../components/PostCard';
+import { ProfileCard, RequestsCard, SuggestionsCard, TagsCard } from '../components/SideCards';
+import { useAuth } from '../context/useAuth';
 import { api } from '../api';
 
 const byDateDesc = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
 
 export default function Feed() {
+  const { user } = useAuth();
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState('Todos');
-  const [search, setSearch] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // Filtros en la URL: ?tag=Nature (etiqueta elegida) o ?q=nat (búsqueda del buscador)
+  const [params, setParams] = useSearchParams();
+  const selected = params.get('tag') || 'Todos';
+  const query = params.get('q') || '';
+  const q = query.trim().toLowerCase();
 
   const load = useCallback(
     () => api.getFeed()
@@ -28,13 +37,16 @@ export default function Feed() {
     load();
   }
 
-  // Filtros: "Todos" + etiquetas únicas que Rekognition generó para las publicaciones visibles
+  // Al aceptar una solicitud cambian el feed, los amigos y las sugerencias
+  function onFriendsChanged() {
+    setRefreshKey((k) => k + 1);
+    load();
+  }
+
   const tags = useMemo(
     () => [...new Set(posts.flatMap((p) => p.labels || []))].sort((a, b) => a.localeCompare(b)),
     [posts],
   );
-  const q = search.trim().toLowerCase();
-  const visibleTags = q ? tags.filter((t) => t.toLowerCase().includes(q)) : tags;
 
   const visiblePosts = useMemo(() => {
     const list = posts.filter((p) => {
@@ -46,14 +58,20 @@ export default function Feed() {
     return [...list].sort(byDateDesc);
   }, [posts, selected, q]);
 
+  const myPostCount = posts.filter((p) => p.author?.id === user.id).length;
+
   function selectTag(tag) {
-    setSelected(tag);
+    setParams(tag === 'Todos' ? {} : { tag });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function setQuery(value) {
+    setParams(value ? { q: value } : {}, { replace: true });
   }
 
   function onCreated(post) {
     setPosts((ps) => [post, ...ps]);
-    setSelected('Todos');
+    setParams({});
   }
 
   function onCommentAdded(postId, comment) {
@@ -61,36 +79,25 @@ export default function Feed() {
   }
 
   return (
-    <div className="feed-layout">
-      <aside className="filters card">
-        <h3>Filtrar por etiqueta</h3>
-        <input
-          type="search"
-          placeholder="Buscar etiqueta…"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setSelected('Todos');
-          }}
-        />
-        <div className="tag-list">
-          <button type="button" className={`chip${selected === 'Todos' ? ' active' : ''}`} onClick={() => setSelected('Todos')}>Todos</button>
-          {visibleTags.map((t) => (
-            <button key={t} type="button" className={`chip${selected === t ? ' active' : ''}`} onClick={() => setSelected(t)}>{t}</button>
-          ))}
-          {q && visibleTags.length === 0 && <p className="muted small">Ninguna etiqueta coincide.</p>}
-        </div>
+    <div className="home-layout">
+      <aside className="home-left">
+        <ProfileCard user={user} postCount={myPostCount} refreshKey={refreshKey} />
+        <TagsCard tags={tags} selected={selected} onSelect={selectTag} query={query} onQuery={setQuery} />
       </aside>
 
       <section className="feed">
-        <CreatePost onCreated={onCreated} />
+        <CreatePost user={user} onCreated={onCreated} />
 
-        {selected !== 'Todos' && (
-          <div className="filter-banner">
-            Mostrando publicaciones con <strong>#{selected}</strong>
-            <button type="button" className="link" onClick={() => setSelected('Todos')}>Quitar filtro</button>
-          </div>
-        )}
+        <div className="feed-divider">
+          <span>
+            {selected !== 'Todos' ? <>Etiqueta: <strong>#{selected}</strong></>
+              : q ? <>Buscando: <strong>{query}</strong></>
+                : <>Ordenar: <strong>Más recientes</strong></>}
+          </span>
+          {(selected !== 'Todos' || q) && (
+            <button type="button" className="link small" onClick={() => setParams({})}>Quitar filtro</button>
+          )}
+        </div>
 
         {loading && <p className="center muted">Cargando publicaciones…</p>}
         {error && (
@@ -107,9 +114,14 @@ export default function Feed() {
           </div>
         )}
         {visiblePosts.map((p) => (
-          <PostCard key={p.id} post={p} onTagClick={selectTag} onCommentAdded={onCommentAdded} />
+          <PostCard key={p.id} post={p} me={user} onTagClick={selectTag} onCommentAdded={onCommentAdded} />
         ))}
       </section>
+
+      <aside className="home-right">
+        <RequestsCard refreshKey={refreshKey} onChanged={onFriendsChanged} />
+        <SuggestionsCard refreshKey={refreshKey} />
+      </aside>
     </div>
   );
 }

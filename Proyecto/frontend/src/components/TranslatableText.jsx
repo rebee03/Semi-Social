@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { LANGUAGES } from '../config';
+import { IconGlobe } from './icons';
 
 /** Texto con opción "Traducir" (Amazon Translate). Cachea cada idioma ya traducido. */
 export default function TranslatableText({ text, className = '' }) {
@@ -35,7 +36,7 @@ export default function TranslatableText({ text, className = '' }) {
       <p className="tt-text">{loading ? 'Traduciendo…' : shown}</p>
       <div className="tt-bar">
         {!open ? (
-          <button type="button" className="link" onClick={() => setOpen(true)}>Traducir</button>
+          <button type="button" className="translate-btn" onClick={() => setOpen(true)}><IconGlobe size={15} /> Traducir</button>
         ) : (
           <>
             {[{ code: 'orig', label: 'Original' }, ...LANGUAGES].map((l) => (
