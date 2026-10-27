@@ -465,21 +465,11 @@ aws s3 sync dist/ s3://Proyecto-Web-G12/ --delete
 
 ### 7.1. Buckets de Amazon S3
 
-#### Bucket de Hosting Web (`Proyecto-Web-G12`)
-
-```markdown
-![Configuración de Bucket S3 - Hosting Web]([PEGAR_AQUI_CAPTURA_S3_FRONTEND])
-```
-
----
 
 #### Bucket de Almacenamiento Multimedia (`semi1proyecto-g12`)
 
 ![contenido s3](./img/s3_contenido.png)
 
-```markdown
-![Configuración de Bucket S3 - Imágenes y Carpetas]([PEGAR_AQUI_CAPTURA_S3_IMAGENES])
-```
 
 ---
 
