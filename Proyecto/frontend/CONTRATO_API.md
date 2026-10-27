@@ -6,6 +6,8 @@ para ajustar el contrato; así nadie tiene que rehacer trabajo en la integració
 
 El frontend implementa este contrato en `frontend/src/api/real.js`.
 
+> **Actualizado el 26/10/2026:** la carga de imágenes (con etiquetas de Rekognition), la traducción y el chatbot ahora son **endpoints propios de API Gateway** del Integrante 3, no rutas del backend. `POST /posts` recibe las etiquetas desde el frontend. Las dos EC2 corren el mismo backend Node.
+
 ---
 
 ## 1. Reglas generales
@@ -13,8 +15,8 @@ El frontend implementa este contrato en `frontend/src/api/real.js`.
 | Tema | Regla |
 |---|---|
 | Formato | Todo es JSON (`Content-Type: application/json`), incluso la carga de imágenes (base64). |
-| URL base | Backend: DNS del ALB (`VITE_API_URL`). Carga de imágenes: endpoint de API Gateway (`VITE_UPLOAD_URL`). |
-| Autenticación | Rutas marcadas reciben `Authorization: Bearer <token>`. El token lo devuelve el login. |
+| URL base | Backend: DNS del ALB (`VITE_API_URL`). API Gateway: `VITE_UPLOAD_URL`, `VITE_TRANSLATE_URL` y `VITE_BOT_URL`. |
+| Autenticación | Rutas marcadas 🔒 reciben `Authorization: Bearer <token>`. El token lo devuelve el login. |
 | Token vencido | Responder **401**. El frontend cierra la sesión automáticamente. |
 | Errores | Código HTTP adecuado + cuerpo `{ "message": "Texto en español para el usuario" }`. El frontend muestra ese `message` tal cual. |
 | Fechas | Texto ISO 8601, por ejemplo `"2026-10-25T07:30:00.000Z"`. |
@@ -60,10 +62,13 @@ El frontend implementa este contrato en `frontend/src/api/real.js`.
 
 ---
 
-## 2. Carga de imágenes — API Gateway + Lambda (Integrante 3)
+## 2. Servicios de API Gateway + Lambda (Integrante 3)
 
-### `POST {VITE_UPLOAD_URL}` — sin token
+Los tres son públicos (sin token) y tienen CORS `*`.
+
+### 2.1 Carga de imágenes + etiquetas: `POST {VITE_UPLOAD_URL}`
 Se usa también en el registro, cuando el usuario todavía no existe; por eso no lleva token.
+El frontend genera un `fileName` único (`<timestamp>-<aleatorio>.jpg`) para que dos imágenes no se sobrescriban.
 
 Envía:
 ```json
@@ -76,10 +81,22 @@ Envía:
 ```
 `folder` es `Fotos_Perfil` o `Fotos_Publicadas`. El frontend siempre manda JPEG de 1280 px como máximo (normalmente menos de 500 KB).
 
-Responde **200**:
+Responde **200** (URL pública y permanente):
 ```json
-{ "key": "Fotos_Publicadas/uuid.jpg", "url": "https://semi1proyecto-g#.s3.amazonaws.com/Fotos_Publicadas/uuid.jpg" }
+{
+  "url": "https://semi1proyecto-g12-2s2026.s3.amazonaws.com/Fotos_Publicadas/1730000000000-ab12cd34.jpg",
+  "key": "Fotos_Publicadas/1730000000000-ab12cd34.jpg",
+  "labels": ["Person", "Outdoors"]
+}
 ```
+`labels` son las etiquetas de Rekognition `DetectLabels`. En las fotos de perfil se ignoran.
+
+### 2.2 Traducción: `POST {VITE_TRANSLATE_URL}`
+Envía `{ "text": "Hola", "targetLanguage": "en" }` (`en`, `fr`, `pt` o `es`) y responde `{ "translatedText": "Hello" }`.
+Se usa para descripciones y comentarios.
+
+### 2.3 Chatbot Lex: `POST {VITE_BOT_URL}`
+Envía `{ "message": "¿Cuáles son los horarios?", "sessionId": "web-abc123" }` y responde `{ "reply": "..." }`.
 
 ---
 
@@ -106,8 +123,8 @@ Notas:
 
 | Método y ruta | Envía | Responde |
 |---|---|---|
-| `GET /users/me` | — | **200** usuario completo |
-| `PUT /users/me` | `{ fullName, dpi, currentPassword, profilePhotoKey?, profilePhotoUrl? }` | **200** usuario completo ya actualizado |
+| 🔒 `GET /users/me` | — | **200** usuario completo |
+| 🔒 `PUT /users/me` | `{ fullName, dpi, currentPassword, profilePhotoKey?, profilePhotoUrl? }` | **200** usuario completo ya actualizado |
 
 - Validar `currentPassword`; si es incorrecta, **403** `{ "message": "La contraseña actual es incorrecta" }`.
 - `profilePhotoKey` y `profilePhotoUrl` solo vienen si el usuario cambió la foto.
@@ -119,14 +136,13 @@ Notas:
 
 | Método y ruta | Envía | Responde |
 |---|---|---|
-| `GET /posts` | — | **200** `[Publicación]` |
-| `POST /posts` | `{ imageKey, imageUrl, description }` | **201** Publicación (ya con `labels`) |
-| `POST /posts/:postId/comments` | `{ content }` | **201** Comentario |
-| `POST /translate` | `{ text, sourceLanguage: "auto", targetLanguage }` | **200** `{ translatedText }` |
+| 🔒 `GET /posts` | — | **200** `[Publicación]` |
+| 🔒 `POST /posts` | `{ imageKey, imageUrl, description, labels }` | **201** Publicación |
+| 🔒 `POST /posts/:postId/comments` | `{ content }` | **201** Comentario |
 
 - **`GET /posts`:** publicaciones del usuario **y de sus amigos**, ordenadas por fecha descendente, con sus comentarios en orden ascendente.
-- **`POST /posts`:** la imagen ya está en S3 (sección 2). El backend llama a Rekognition `DetectLabels` con `imageKey` y guarda las etiquetas. `description` puede venir vacía.
-- **`targetLanguage`:** `en`, `fr`, `pt` o `es`. Se usa para descripciones y comentarios.
+- **`POST /posts`:** la imagen ya está en S3 y las etiquetas vienen de la carga (sección 2.1). `labels` es opcional (máximo 10, de hasta 100 caracteres cada una); el frontend quita duplicados y envía como máximo 10. `description` puede venir vacía.
+- La traducción no pasa por el backend (sección 2.2).
 
 ---
 
@@ -134,11 +150,11 @@ Notas:
 
 | Método y ruta | Envía | Responde |
 |---|---|---|
-|  `GET /users?scope=non-friends` | — | **200** `[usuario público + requestStatus]` |
-|  `GET /friends` | — | **200** `[usuario público]` |
-|  `GET /friends/requests` | — | **200** `[{ id, from: usuario público, createdAt }]` |
-|  `POST /friends/requests` | `{ toUserId }` | **201** `{ id, status: "pending" }` |
-|  `PUT /friends/requests/:requestId` | `{ action: "accept" }` o `{ action: "reject" }` | **200** `{ id, status: "accepted" \| "rejected" }` |
+| 🔒 `GET /users?scope=non-friends` | — | **200** `[usuario público + requestStatus]` |
+| 🔒 `GET /friends` | — | **200** `[usuario público]` |
+| 🔒 `GET /friends/requests` | — | **200** `[{ id, from: usuario público, createdAt }]` |
+| 🔒 `POST /friends/requests` | `{ toUserId }` | **201** `{ id, status: "pending" }` |
+| 🔒 `PUT /friends/requests/:requestId` | `{ action: "accept" }` o `{ action: "reject" }` | **200** `{ id, status: "accepted" \| "rejected" }` |
 
 - **`GET /users?scope=non-friends`:** todos los usuarios verificados, excepto el propio usuario y sus amigos. Cada uno lleva `requestStatus`:
   - `"none"`: no hay solicitud
@@ -155,8 +171,8 @@ Notas:
 
 | Método y ruta | Envía | Responde |
 |---|---|---|
-|  `GET /chat/:friendId/messages` | — | **200** `[Mensaje]` en orden ascendente |
-|  `POST /chat/:friendId/messages` | `{ content }` | **201** Mensaje |
+| 🔒 `GET /chat/:friendId/messages` | — | **200** `[Mensaje]` en orden ascendente |
+| 🔒 `POST /chat/:friendId/messages` | `{ content }` | **201** Mensaje |
 
 Si no son amigos, responder **403**.
 
@@ -167,24 +183,15 @@ Si no son amigos, responder **403**.
   - Enviarlo **al destinatario y también al remitente**: el remitente solo pinta su mensaje cuando el servidor se lo confirma.
 - **Validar amistad** antes de guardar y reenviar.
 
-> Con 2 instancias EC2 detrás del ALB, los dos amigos pueden quedar conectados a instancias distintas. El frontend recarga el historial por HTTP cada 5 segundos como respaldo, así que los mensajes llegan aunque el WebSocket no los reenvíe entre instancias.
+> Con 2 instancias EC2 detrás del ALB, los dos amigos pueden quedar conectados a instancias distintas. El backend lo resuelve con `LISTEN/NOTIFY` de PostgreSQL. Además, el frontend recarga el historial por HTTP cada 5 segundos como respaldo.
+
 
 ---
 
-## 8. Chatbot — Amazon Lex (Integrante 3)
-
-| Método y ruta | Envía | Responde |
-|---|---|---|
-|  `POST /bot/message` | `{ text, sessionId }` | **200** `{ messages: ["respuesta 1", "..."] }` |
-
-El backend o una Lambda llama a Lex `RecognizeText` con `sessionId` y devuelve los textos de `messages[].content`.
-
----
-
-## 9. Resumen por integrante
+## 8. Resumen por integrante
 
 | Integrante | Rutas |
 |---|---|
 | 2: Backend | `/users/me`, `/posts`, `/posts/:id/comments`, `/users`, `/friends/*`, `/chat/*`, WebSocket |
-| 3: Serverless/IA | Carga de imágenes (API Gateway), etiquetas de Rekognition en `POST /posts`, `/translate`, `/bot/message` |
-| 4: Identidad | `/auth/*`, validación del token, sincronización Cognito ↔ RDS en `PUT /users/me` |
+| 3: Serverless/IA | API Gateway: carga de imágenes con etiquetas, traducción y chatbot Lex |
+| 4: Identidad | `/auth/*` (incluye `CompareFaces` en `/auth/face-login`, región del bucket: `us-east-2`), validación del token, sincronización Cognito ↔ RDS en `PUT /users/me` |

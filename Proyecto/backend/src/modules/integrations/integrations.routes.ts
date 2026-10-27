@@ -9,7 +9,7 @@ router.post('/translate', requireAuth, (_request, response) => {
   });
 });
 
-router.post('/bot/message', requireAuth, (_request, response) => {
+router.post('/bot/message', (_request, response) => {
   response.status(501).json({
     message: 'Amazon Lex esta pendiente del Integrante 3'
   });

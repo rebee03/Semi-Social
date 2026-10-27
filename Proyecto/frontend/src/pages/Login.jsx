@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import PhotoInput from '../components/PhotoInput';
+import Field from '../components/Field';
+import { IconAt, IconLock } from '../components/icons';
 import AuthLayout from './AuthLayout';
 import { config } from '../config';
 
@@ -38,23 +40,36 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout title="Iniciar sesión">
-      <div className="segmented segmented-full">
-        <button type="button" className={tab === 'password' ? 'active' : ''} onClick={() => setTab('password')}>Usuario y contraseña</button>
+    <AuthLayout
+      title="Bienvenido de nuevo"
+      subtitle={<>¿No tienes cuenta? <Link to="/registro">Regístrate</Link></>}
+      footer={config.useMock && <>Modo demo: usuario <code>demo</code> · contraseña <code>Demo123!</code></>}
+    >
+      <div className="segmented segmented-full" role="tablist">
+        <button type="button" className={tab === 'password' ? 'active' : ''} onClick={() => setTab('password')}>Contraseña</button>
         <button type="button" className={tab === 'face' ? 'active' : ''} onClick={() => setTab('face')}>Reconocimiento facial</button>
       </div>
 
       <form onSubmit={submit} className="form">
-        <label className="field">
-          <span className="label">Nombre de usuario</span>
-          <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
-        </label>
+        <Field
+          icon={IconAt}
+          label="Nombre de usuario"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          autoComplete="username"
+          required
+        />
 
         {tab === 'password' ? (
-          <label className="field">
-            <span className="label">Contraseña</span>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
-          </label>
+          <Field
+            icon={IconLock}
+            type="password"
+            label="Contraseña"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
         ) : (
           <PhotoInput
             label="Tu rostro"
@@ -65,14 +80,11 @@ export default function Login() {
           />
         )}
 
-        {error && <p className="error">{error}</p>}
-        <button className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? (tab === 'face' ? 'Verificando rostro…' : 'Ingresando…') : 'Ingresar'}
+        {error && <p className="error auth-error">{error}</p>}
+        <button className="btn btn-dark btn-block btn-lg" disabled={busy}>
+          {busy ? (tab === 'face' ? 'Verificando rostro…' : 'Ingresando…') : 'Iniciar sesión'}
         </button>
       </form>
-
-      <p className="center small">¿No tienes cuenta? <Link to="/registro">Regístrate</Link></p>
-      {config.useMock && <p className="demo-hint">Modo demo: usuario <code>demo</code> · contraseña <code>Demo123!</code></p>}
     </AuthLayout>
   );
 }

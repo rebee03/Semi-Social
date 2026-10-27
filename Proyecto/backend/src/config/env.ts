@@ -15,6 +15,12 @@ const envSchema = z.object({
   IDENTITY_PROFILE_PROVIDER: z.enum(['local-rds', 'cognito']).default('local-rds'),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET debe tener al menos 16 caracteres'),
   JWT_EXPIRES_IN: z.string().default('2h'),
+  AWS_REGION: z.string().default('us-east-1'),
+  COGNITO_USER_POOL_ID: z.string().optional(),
+  COGNITO_CLIENT_ID: z.string().optional(),
+  REKOGNITION_REGION: z.string().default('us-east-2'),
+  PROFILE_IMAGE_BUCKET: z.string().optional(),
+  FACE_MATCH_THRESHOLD: z.coerce.number().min(0).max(100).default(90),
   DB_HOST: z.string().min(1),
   DB_PORT: z.coerce.number().int().positive().default(5432),
   DB_USER: z.string().min(1),
@@ -34,6 +40,15 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+if (
+  (env.AUTH_TOKEN_PROVIDER === 'cognito' || env.IDENTITY_PROFILE_PROVIDER === 'cognito')
+  && (!env.COGNITO_USER_POOL_ID || !env.COGNITO_CLIENT_ID)
+) {
+  throw new Error(
+    'COGNITO_USER_POOL_ID y COGNITO_CLIENT_ID son obligatorios cuando Cognito esta activo'
+  );
+}
 
 if (env.NODE_ENV === 'production' && env.AUTH_TOKEN_PROVIDER === 'local-jwt') {
   throw new Error('AUTH_TOKEN_PROVIDER=local-jwt no esta permitido en produccion');

@@ -13,7 +13,9 @@ export async function requireAuth(
   try {
     const tokenUser = await tokenVerifier.verify(bearerToken(request.header('authorization')));
     const result = await query<{ id: string; username: string; email: string }>(
-      'SELECT id, username, email FROM users WHERE id = $1',
+      `SELECT id, username, email FROM users
+       WHERE id::text = $1 OR cognito_sub = $1
+       LIMIT 1`,
       [tokenUser.id]
     );
 

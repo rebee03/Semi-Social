@@ -22,6 +22,7 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
+app.use('/auth/face-login', express.json({ limit: '7mb' }));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
@@ -45,7 +46,7 @@ app.get('/health', async (_request, response) => {
   }
 });
 
-if (env.ENABLE_LOCAL_AUTH && env.NODE_ENV !== 'production') {
+if (env.AUTH_TOKEN_PROVIDER === 'cognito' || env.ENABLE_LOCAL_AUTH) {
   app.use('/auth', authRouter);
 }
 app.use('/users', usersRouter);
