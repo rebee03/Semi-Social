@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import PhotoInput from '../components/PhotoInput';
+import Field from '../components/Field';
+import { IconAt, IconId, IconLock, IconMail, IconUser } from '../components/icons';
 import AuthLayout from './AuthLayout';
 import { api } from '../api';
 
@@ -62,49 +64,44 @@ export default function Register() {
   }
 
   return (
-    <AuthLayout title="Crear cuenta" subtitle="Te enviaremos un código a tu correo para verificar la cuenta.">
-      <form onSubmit={submit} className="form">
-        <label className="field">
-          <span className="label">Nombre completo</span>
-          <input value={form.fullName} onChange={set('fullName')} autoComplete="name" />
-        </label>
-        <div className="grid-2">
-          <label className="field">
-            <span className="label">Nombre de usuario</span>
-            <input value={form.username} onChange={set('username')} autoComplete="username" />
-          </label>
-          <label className="field">
-            <span className="label">DPI</span>
-            <input value={form.dpi} onChange={(e) => setForm((f) => ({ ...f, dpi: e.target.value.replace(/\D/g, '').slice(0, 13) }))} inputMode="numeric" placeholder="13 dígitos" />
-          </label>
+    <AuthLayout
+      wide
+      title="Crear cuenta"
+      subtitle={<>¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link></>}
+    >
+      <form onSubmit={submit} className="register-grid">
+        <div className="register-fields">
+          <Field icon={IconUser} label="Nombre completo" value={form.fullName} onChange={set('fullName')} autoComplete="name" />
+          <div className="grid-2">
+            <Field icon={IconAt} label="Nombre de usuario" value={form.username} onChange={set('username')} autoComplete="username" />
+            <Field
+              icon={IconId}
+              label="DPI (13 dígitos)"
+              value={form.dpi}
+              onChange={(e) => setForm((f) => ({ ...f, dpi: e.target.value.replace(/\D/g, '').slice(0, 13) }))}
+              inputMode="numeric"
+            />
+          </div>
+          <Field icon={IconMail} type="email" label="Correo electrónico" value={form.email} onChange={set('email')} autoComplete="email" />
+          <div className="grid-2">
+            <Field icon={IconLock} type="password" label="Contraseña" value={form.password} onChange={set('password')} autoComplete="new-password" />
+            <Field icon={IconLock} type="password" label="Repetir contraseña" value={form.password2} onChange={set('password2')} autoComplete="new-password" />
+          </div>
+          <span className="hint auth-hint">Mínimo 8 caracteres, con mayúscula, minúscula, número y símbolo.</span>
         </div>
-        <label className="field">
-          <span className="label">Correo electrónico</span>
-          <input type="email" value={form.email} onChange={set('email')} autoComplete="email" />
-        </label>
-        <div className="grid-2">
-          <label className="field">
-            <span className="label">Contraseña</span>
-            <input type="password" value={form.password} onChange={set('password')} autoComplete="new-password" />
-          </label>
-          <label className="field">
-            <span className="label">Repetir contraseña</span>
-            <input type="password" value={form.password2} onChange={set('password2')} autoComplete="new-password" />
-          </label>
+
+        <div className="register-photo">
+          <PhotoInput
+            label="Foto de perfil (obligatoria)"
+            hint="Se usará para el login facial."
+            value={photo}
+            onChange={setPhoto}
+          />
         </div>
-        <span className="hint">Mínimo 8 caracteres, con mayúscula, minúscula, número y símbolo.</span>
 
-        <PhotoInput
-          label="Foto de perfil (obligatoria)"
-          hint="Se usará para iniciar sesión con reconocimiento facial."
-          value={photo}
-          onChange={setPhoto}
-        />
-
-        {error && <p className="error">{error}</p>}
-        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Registrando…' : 'Registrarme'}</button>
+        {error && <p className="error auth-error register-full">{error}</p>}
+        <button className="btn btn-dark btn-block btn-lg register-full" disabled={busy}>{busy ? 'Registrando…' : 'Crear cuenta'}</button>
       </form>
-      <p className="center small">¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link></p>
     </AuthLayout>
   );
 }

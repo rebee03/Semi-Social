@@ -23,7 +23,10 @@ export default function Navbar() {
   return (
     <header className="navbar">
       <div className="navbar-inner">
-        <NavLink to="/" className="brand">Semi<span>Social</span></NavLink>
+        <NavLink to="/" className="brand brand-with-logo">
+          <img src="./logo2_L.png" alt="" className="brand-logo" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+          <span className="brand-text">Semi<span>Social</span></span>
+        </NavLink>
         <nav>
           <NavLink to="/" end>Inicio</NavLink>
           <NavLink to="/usuarios">

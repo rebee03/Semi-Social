@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import AuthLayout from './AuthLayout';
+import Field from '../components/Field';
+import { IconAt, IconKey } from '../components/icons';
 import { api } from '../api';
 
 export default function ConfirmEmail() {
@@ -37,22 +39,27 @@ export default function ConfirmEmail() {
   }
 
   return (
-    <AuthLayout title="Verifica tu correo" subtitle="Ingresa el código que Cognito envió a tu correo electrónico.">
+    <AuthLayout
+      title="Verifica tu correo"
+      subtitle="Ingresa el código que te enviamos por correo electrónico."
+      footer={<Link to="/login">Volver al inicio de sesión</Link>}
+    >
       <form onSubmit={submit} className="form">
-        <label className="field">
-          <span className="label">Nombre de usuario</span>
-          <input value={username} onChange={(e) => setUsername(e.target.value)} required />
-        </label>
-        <label className="field">
-          <span className="label">Código de verificación</span>
-          <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" required />
-        </label>
-        {error && <p className="error">{error}</p>}
-        {info && <p className="success">{info}</p>}
-        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Verificando…' : 'Verificar'}</button>
+        <Field icon={IconAt} label="Nombre de usuario" value={username} onChange={(e) => setUsername(e.target.value)} required />
+        <Field
+          icon={IconKey}
+          label="Código de verificación"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          required
+        />
+        {error && <p className="error auth-error">{error}</p>}
+        {info && <p className="success auth-error">{info}</p>}
+        <button className="btn btn-dark btn-block btn-lg" disabled={busy}>{busy ? 'Verificando…' : 'Verificar'}</button>
         <button type="button" className="btn btn-ghost btn-block" onClick={resend} disabled={!username.trim()}>Reenviar código</button>
       </form>
-      <p className="center small"><Link to="/login">Volver al inicio de sesión</Link></p>
     </AuthLayout>
   );
 }
