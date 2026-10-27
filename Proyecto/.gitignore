@@ -1,0 +1,17 @@
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/uploads/
+backend/dist/
+backend/coverage/
+backend/node_modules/
+backend-python/.env
+backend-python/.venv/
+backend-python/.pytest_cache/
+backend-python/.ruff_cache/
+backend-python/.mypy_cache/
+backend-python/__pycache__/
+backend-python/**/__pycache__/
+backend-python/htmlcov/
+backend-python/.coverage
+*.log

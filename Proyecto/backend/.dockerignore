@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+node_modules
+dist
+coverage
+uploads
+*.log
+.git
+.gitignore
+README.md
+database
