@@ -1,7 +1,7 @@
 import { CognitoJwtVerifier } from 'aws-jwt-verify';
 import { env } from '../config/env';
 import { AppError } from '../utils/http';
-import { type AuthUser, verifyAccessToken } from '../utils/jwt';
+import { type AuthUser, verifyAccessToken, verifyFaceAccessToken } from '../utils/jwt';
 
 export interface TokenVerifier {
   verify(token: string): Promise<AuthUser>;
@@ -13,7 +13,6 @@ class LocalJwtTokenVerifier implements TokenVerifier {
   }
 }
 
-// Nueva clase que reemplaza a PendingCognitoTokenVerifier
 class CognitoTokenVerifier implements TokenVerifier {
   private verifier = CognitoJwtVerifier.create({
     userPoolId: env.COGNITO_USER_POOL_ID as string,
@@ -23,18 +22,18 @@ class CognitoTokenVerifier implements TokenVerifier {
 
   async verify(token: string): Promise<AuthUser> {
     try {
-      const payload = await this.verifier.verify(token);
-      return {
-        id: payload.sub,
-        username: String(payload['cognito:username'] ?? payload.email ?? ''),
-        email: String(payload.email ?? '')
-      };
+      return verifyFaceAccessToken(token);
     } catch {
-      throw new AppError(
-        401,
-        'Token de Cognito invalido o expirado',
-        'COGNITO_VERIFIER_FAILED'
-      );
+      try {
+        const payload = await this.verifier.verify(token);
+        return {
+          id: payload.sub,
+          username: String(payload['cognito:username'] ?? payload.email ?? ''),
+          email: String(payload.email ?? '')
+        };
+      } catch {
+        throw new AppError(401, 'Token invalido o expirado', 'TOKEN_VERIFIER_FAILED');
+      }
     }
   }
 }

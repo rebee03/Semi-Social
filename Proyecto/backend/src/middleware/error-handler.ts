@@ -10,7 +10,11 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
     return;
   }
 
-  if (error?.code === 'LIMIT_FILE_SIZE') {
+  if (
+    error?.code === 'LIMIT_FILE_SIZE'
+    || error?.type === 'entity.too.large'
+    || error?.status === 413
+  ) {
     response.status(413).json({
       message: 'La imagen supera el limite de 5 MB'
     });

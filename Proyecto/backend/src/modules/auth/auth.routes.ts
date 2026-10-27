@@ -14,12 +14,14 @@ import { getTokenVerifier } from '../../auth/token-verifier';
 import { query, withTransaction } from '../../database/pool';
 import { requireAuth } from '../../middleware/auth';
 import { AppError, asyncHandler } from '../../utils/http';
-import { createAccessToken } from '../../utils/jwt';
+import { createAccessToken, createFaceAccessToken } from '../../utils/jwt';
 import { hashPassword, verifyPassword } from '../../utils/password';
+import { decodeFaceImage, FaceComparisonGateway } from './face-comparison.gateway';
 
 const router = Router();
 const cognitoClient = new CognitoIdentityProviderClient({ region: env.AWS_REGION });
 const tokenVerifier = getTokenVerifier();
+const faceComparison = new FaceComparisonGateway();
 
 const registerSchema = z.object({
   username: z.string().trim().min(3).max(50).regex(/^[a-zA-Z0-9_.-]+$/),
@@ -41,7 +43,7 @@ const verifySchema = z.object({
 const resendSchema = z.object({ username: z.string().trim().min(1) });
 const faceLoginSchema = z.object({
   username: z.string().trim().min(1),
-  image: z.string().trim().min(1)
+  image: z.string().trim().min(1).max(7_000_000)
 });
 
 interface UserRow {
@@ -301,9 +303,27 @@ router.post('/login', asyncHandler(async (request, response) => {
 }));
 
 router.post('/face-login', asyncHandler(async (request, response) => {
-  faceLoginSchema.parse(request.body);
-  response.status(501).json({
-    message: 'El login facial requiere configurar CUSTOM_AUTH en Cognito'
+  const input = faceLoginSchema.parse(request.body);
+  const user = await findUser(input.username);
+  if (!user.email_verified) {
+    throw new AppError(
+      403,
+      'Debes verificar tu correo antes de iniciar sesion',
+      'EMAIL_NOT_VERIFIED'
+    );
+  }
+  if (!user.profile_image_key || !user.profile_image_key.startsWith('Fotos_Perfil/')) {
+    throw new AppError(401, 'No se pudo verificar el rostro', 'FACE_NOT_MATCHED');
+  }
+
+  const targetImage = decodeFaceImage(input.image);
+  if (!(await faceComparison.matches(user.profile_image_key, targetImage))) {
+    throw new AppError(401, 'El rostro no coincide con la foto de perfil', 'FACE_NOT_MATCHED');
+  }
+
+  response.json({
+    token: createFaceAccessToken({ id: user.id, username: user.username, email: user.email }),
+    user: userView(user)
   });
 }));
 

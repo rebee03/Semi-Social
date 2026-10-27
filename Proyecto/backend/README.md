@@ -34,7 +34,9 @@ IDENTITY_PROFILE_PROVIDER=cognito
 AWS_REGION=us-east-1
 COGNITO_USER_POOL_ID=us-east-1_xxxxx
 COGNITO_CLIENT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxx
+REKOGNITION_REGION=us-east-2
 PROFILE_IMAGE_BUCKET=semi1proyecto-g12-2s2026
+FACE_MATCH_THRESHOLD=90
 ```
 
 El App Client debe cumplir lo siguiente:
@@ -50,6 +52,8 @@ El App Client debe cumplir lo siguiente:
 
 Cada instancia EC2 debe tener asociado el Instance Profile `Policy-EC2-CognitoAdmin`, con permisos
 `cognito-idp:AdminUpdateUserAttributes` y `cognito-idp:AdminDeleteUser` sobre el User Pool.
+Para el login facial también necesita `rekognition:CompareFaces` y `s3:GetObject` sobre
+`arn:aws:s3:::semi1proyecto-g12-2s2026/Fotos_Perfil/*`.
 No se deben guardar claves de un usuario administrador en `.env`; el SDK usa
 automáticamente las credenciales del rol.
 
@@ -78,10 +82,11 @@ El registro mediante `POST /auth/register` crea el usuario en Cognito y su fila 
 se deben crear usuarios manualmente solo en Cognito: quedarían sin perfil social en RDS.
 Si ya existen usuarios manuales, hay que crear sus filas de RDS con el `sub` correcto.
 
-El login facial responde `501` hasta implementar `CUSTOM_AUTH` en Cognito con las Lambdas
-`DefineAuthChallenge`, `CreateAuthChallenge` y `VerifyAuthChallengeResponse`. Generar un
-JWT local después de Rekognition no sirve en producción porque las demás rutas validan
-solamente `IdToken` de Cognito.
+El login facial recibe `{ username, image }`, compara el JPEG contra `profile_image_key`
+con Rekognition y devuelve un JWT facial firmado por el backend. Cuando Cognito esta activo,
+el verificador acepta tanto sus `IdToken` como estos JWT faciales, que incluyen emisor,
+audiencia y metodo de autenticacion especificos. El mismo verificador protege HTTP y `/ws`.
+`ALLOW_CUSTOM_AUTH` no es necesario para este flujo.
 
 `POST /bot/message` no exige token porque el frontend muestra el chatbot antes del login.
 
