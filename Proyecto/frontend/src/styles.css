@@ -352,6 +352,7 @@ textarea { resize: vertical; }
 .hashtag:hover { text-decoration: underline; }
 .post-media { border-radius: 16px; overflow: hidden; background: var(--surface-2); }
 .post-image { width: 100%; max-height: 620px; object-fit: cover; }
+.post-media-error { padding: 48px 16px; text-align: center; color: var(--muted); font-size: 0.9rem; }
 .post-stats { display: flex; gap: 16px; padding: 12px 2px; color: var(--muted); font-size: 0.85rem; }
 .post-stats span { display: inline-flex; align-items: center; gap: 6px; }
 

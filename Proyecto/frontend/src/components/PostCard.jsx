@@ -13,6 +13,7 @@ export default function PostCard({ post, me, onTagClick, onCommentAdded }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showAll, setShowAll] = useState(false);
+  const [imgError, setImgError] = useState(false);
 
   const comments = post.comments || [];
   const hidden = Math.max(0, comments.length - VISIBLE_COMMENTS);
@@ -58,8 +59,18 @@ export default function PostCard({ post, me, onTagClick, onCommentAdded }) {
         </div>
       )}
 
-      <div className="post-media">
-        <img className="post-image" src={post.imageUrl} alt={post.description || 'Publicación'} loading="lazy" />
+            <div className="post-media">
+        {imgError ? (
+          <div className="post-media-error">No se pudo cargar la imagen</div>
+        ) : (
+          <img
+            className="post-image"
+            src={post.imageUrl}
+            alt={post.description || 'Publicación'}
+            loading="lazy"
+            onError={() => setImgError(true)}
+          />
+        )}
       </div>
 
       <div className="post-stats">
