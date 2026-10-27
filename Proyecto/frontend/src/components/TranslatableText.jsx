@@ -21,8 +21,9 @@ export default function TranslatableText({ text, className = '' }) {
     try {
       const r = await api.translateText(text, code);
       setCache((c) => ({ ...c, [code]: r.translatedText }));
-    } catch (e) {
-      setError(e.message);
+        } catch (e) {
+      console.error('Error de traducción:', e);
+      setError('La traducción no está disponible en este momento.');
       setLang('orig');
     } finally {
       setLoading(false);
