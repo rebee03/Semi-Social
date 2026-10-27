@@ -197,7 +197,7 @@ textarea { resize: vertical; }
 .user-list li:last-child { border-bottom: none; }
 
 /* ---------- Chat ---------- */
-.chat { display: grid; grid-template-columns: 280px 1fr; padding: 0; height: calc(100vh - 140px); min-height: 460px; overflow: hidden; }
+.chat { display: grid; grid-template-columns: 280px 1fr; padding: 0; height: calc(100vh - 180px); min-height: 460px; overflow: hidden; }
 .chat-friends { border-right: 1px solid var(--border); padding: 16px; overflow-y: auto; }
 .chat-friends ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; }
 .friend { font: inherit; width: 100%; display: flex; align-items: center; gap: 10px; background: none; border: none; padding: 8px; border-radius: 10px; cursor: pointer; text-align: left; color: var(--text); }
@@ -243,7 +243,7 @@ textarea { resize: vertical; }
 @media (max-width: 640px) {
   .grid-2 { grid-template-columns: 1fr; }
   .navbar nav a { padding: 6px 8px; font-size: 0.9rem; }
-  .chat { grid-template-columns: 1fr; height: calc(100vh - 120px); }
+  .chat { grid-template-columns: 1fr; height: calc(100vh - 170px); }
   .chat.has-active .chat-friends { display: none; }
   .chat:not(.has-active) .chat-main { display: none; }
   .chat-friends { border-right: none; }
