@@ -430,13 +430,15 @@ pm2 startup
 
 ### 6.4. Despliegue del Frontend en Amazon S3
 
-1. En el equipo local o servidor de integración continua, configurar el archivo de entorno en `Proyecto/frontend/.env`:
+1. Configurar las variables de producción en `Proyecto/frontend/.env.production` (Vite las usa solo al ejecutar `npm run build`):
 
 ```env
-VITE_API_URL=http://<DNS_DEL_ALB>
-VITE_UPLOAD_URL=https://<API_ID>.execute-api.us-east-1.amazonaws.com/prod/upload
-VITE_WS_URL=ws://<DNS_DEL_ALB>/ws
 VITE_USE_MOCK=false
+VITE_API_URL=http://<DNS_DEL_ALB>
+VITE_WS_URL=ws://<DNS_DEL_ALB>/ws
+VITE_UPLOAD_URL=https://<API_ID>.execute-api.us-east-2.amazonaws.com/default/procesar-imagenes-s3
+VITE_TRANSLATE_URL=https://<API_ID>.execute-api.us-east-2.amazonaws.com/default/traducir-publicacion
+VITE_BOT_URL=https://<API_ID>.execute-api.us-east-1.amazonaws.com/default/conectar-bot-lex
 ```
 
 2. Compilar los archivos estáticos de la aplicación React:
@@ -447,13 +449,29 @@ npm install
 npm run build
 ```
 
-3. Subir el contenido de la carpeta `dist/` a la raíz del bucket `Proyecto-Web-G12`:
+3. Subir el contenido de la carpeta `dist/` al bucket `proyecto-web-g12`:
 
 ```bash
-aws s3 sync dist/ s3://Proyecto-Web-G12/ --delete
+aws s3 sync dist/ s3://proyecto-web-g12 --delete
 ```
 
-4. Verificar que las opciones de _Static Website Hosting_ estén activadas con `index.html` como documento de índice y documento de error.
+4. Verificar que _Static Website Hosting_ esté activado con `index.html` como documento de índice y de error, y que el bucket tenga una política de lectura pública (`s3:GetObject`).
+
+5. URL pública del sitio: `http://proyecto-web-g12.s3-website.us-east-2.amazonaws.com`
+
+> **Nota sobre los nombres de los buckets:** Amazon S3 no permite mayúsculas en los nombres de bucket y los nombres deben ser únicos a nivel global. Por ello se utilizaron `proyecto-web-g12` (sitio web) y `semi1proyecto-g12-2s2026` (imágenes) en lugar de los nombres sugeridos en el enunciado.
+
+### 6.5. Limitación conocida: HTTP y acceso a la cámara
+
+El endpoint de sitio web estático de Amazon S3 solo admite **HTTP**. Los navegadores únicamente permiten el acceso a la cámara (`getUserMedia`) en orígenes seguros (**HTTPS** o `localhost`), por lo que en el sitio publicado la captura por cámara web no está disponible de forma predeterminada. El registro y el inicio de sesión facial siguen funcionando mediante la carga de una fotografía desde el equipo.
+
+Para la demostración, se habilitó el origen del sitio como seguro en el navegador:
+
+1. Abrir `chrome://flags/#unsafely-treat-insecure-origin-as-secure` (en Edge: `edge://flags/#unsafely-treat-insecure-origin-as-secure`).
+2. Agregar `http://proyecto-web-g12.s3-website.us-east-2.amazonaws.com` en **Insecure origins treated as secure**.
+3. Seleccionar **Enabled** y reiniciar el navegador.
+
+En un entorno de producción, esta limitación se resolvería sirviendo el sitio y el backend por HTTPS, mediante Amazon CloudFront o un certificado de AWS Certificate Manager asociado al Application Load Balancer con un dominio propio.
 
 ---
 
